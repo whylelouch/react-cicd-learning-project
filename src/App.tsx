@@ -14,6 +14,8 @@ import {
   FileCode2,
   FlaskConical,
   GitBranch,
+  GitFork,
+  BookMarked,
   GitPullRequest,
   History,
   Lightbulb,
@@ -124,6 +126,62 @@ function Github() {
     </svg>
   );
 }
+const repository = "https://github.com/whylelouch/react-cicd-learning-project";
+const archive = "./ci-cd-learning-project.zip";
+
+function GitHubMenu({ language, onGuide }: { language: Language; onGuide: () => void }) {
+  const t = messages[language];
+  const [expanded, setExpanded] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!expanded) return;
+    function outside(event: PointerEvent) {
+      if (!container.current?.contains(event.target as Node)) setExpanded(false);
+    }
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [expanded]);
+
+  function close() {
+    setExpanded(false);
+    trigger.current?.focus();
+  }
+
+  return (
+    <div className="github-menu" ref={container}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
+      }}
+      onKeyDown={event => {
+        if (expanded && event.key === "Escape") close();
+      }}
+    >
+      <button ref={trigger} className="github outlineBtn" aria-label="GitHub"
+        aria-expanded={expanded} aria-controls="github-links"
+        onClick={() => setExpanded(value => !value)}>
+        <Github /> <span>GitHub</span> <ChevronDown size={15} />
+      </button>
+      <div id="github-links" className="github-links" hidden={!expanded}>
+        <a href={repository} target="_blank" rel="noreferrer" onClick={close}>
+          <BookMarked size={17} /> {t.viewRepo} <ArrowUpRight size={15} />
+        </a>
+        <a href={archive} download onClick={close}>
+          <Download size={17} /> {t.download}
+        </a>
+        <a href={`${repository}/fork`} target="_blank" rel="noreferrer" onClick={close}>
+          <GitFork size={17} /> {t.fork} <ArrowUpRight size={15} />
+        </a>
+        <hr />
+        <button onClick={() => { close(); onGuide(); }}>
+          <BookOpen size={17} /> {t.github} <ChevronRight size={15} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const [language, setLanguage] = useState<Language>(() => localStorage.getItem("language") === "ru" ? "ru" : "en");
   const t = messages[language];
@@ -273,13 +331,7 @@ export default function App() {
                 aria-pressed={language === lang} onClick={() => setLanguage(lang)}>{lang.toUpperCase()}</button>
             ))}
           </div>
-          <button aria-label="GitHub"
-            className="github outlineBtn"
-            onClick={() => open("github")}
-          >
-            <Github />
-            <span>GitHub</span> <ArrowUpRight size={15} />
-          </button>
+          <GitHubMenu language={language} onGuide={() => open("github")} />
           </div>
         </div>
       </header>
@@ -662,7 +714,7 @@ export default function App() {
                   <p>
                     {t.source}
                   </p>
-                  <a className="primary" href="./ci-cd-learning-project.zip" download>
+                  <a className="primary" href={archive} download>
                     <Download size={18} />
                     {t.download}
                   </a>
