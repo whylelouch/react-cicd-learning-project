@@ -68,6 +68,7 @@ test("main completes all stages in order and restores results on remount", () =>
     /Dependencies installed/,
     /Tests and coverage passed/,
     /Production build created/,
+    /Playwright \+ axe-core passed/,
     /Deployment successful/,
   ]) {
     expect(screen.queryByText(stage)).toBeNull();
@@ -75,18 +76,18 @@ test("main completes all stages in order and restores results on remount", () =>
     expect(screen.getByText(stage)).toBeVisible();
   }
   expect(screen.getByText("Passed")).toBeVisible();
-  expect(screen.getByText("00:10")).toBeVisible();
+  expect(screen.getByText("00:12")).toBeVisible();
   view.unmount();
   render(<App />);
   expect(screen.getByText("1 / 5")).toBeVisible();
   click("History");
-  click(/main · Passed · 10/);
+  click(/main · Passed · 12/);
   expect(screen.getByRole("dialog")).toHaveTextContent("Deployment successful");
 });
 test("feature builds without publishing or advancing the first exercise", () => {
   render(<App />);
   select("feature/demo");
-  run(10);
+  run(12);
   expect(screen.getByText("Passed")).toBeVisible();
   expect(screen.getByText("Skipped")).toBeVisible();
   expect(screen.getByText(/Production build created/)).toBeVisible();
@@ -98,42 +99,45 @@ test("feature builds without publishing or advancing the first exercise", () => 
 });
 test("failure blocks build and deploy, fixing allows retry", () => {
   render(<App />);
-  click(/^Test /);
+  click(/^Unit Tests /);
   click("Fail a test");
   run(12);
   expect(screen.getByText("Failed")).toBeVisible();
-  expect(screen.getByText(/Build and Deploy blocked/)).toBeVisible();
+  expect(screen.getByText(/Build, E2E and Deploy blocked/)).toBeVisible();
   expect(
     screen.queryByText(
       /\$ npm run build|Production build created|Deployment successful/,
     ),
   ).toBeNull();
   expect(screen.getByText("00:06")).toBeVisible();
-  click(/^Test /);
+  click(/^Unit Tests /);
   click("Fix test");
-  run(10);
+  run(12);
   expect(screen.getByText("Passed")).toBeVisible();
 });
 test("all five tasks require the correct sequence and can restart", () => {
   render(<App />);
   click("Hint");
   expect(screen.getByText(/Select main and click/)).toBeVisible();
-  run(10);
+  run(12);
   expect(button("Hint")).toBeVisible();
   select("feature/demo");
-  run(8);
+  run(10);
   expect(screen.getByText("2 / 5")).toBeVisible();
-  click(/^Test /);
+  click(/^Unit Tests /);
   click("Fail a test");
   run(6);
   expect(screen.getByText("3 / 5")).toBeVisible();
-  click(/^Test /);
+  click(/^Unit Tests /);
   click("Fix test");
   select("main");
-  run(10);
+  run(12);
   expect(screen.getByText("4 / 5")).toBeVisible();
   click("pipeline.yml");
-  expect(screen.getByText(/needs: ci/)).toBeVisible();
+  const yaml = screen.getByText(/needs: e2e/);
+  expect(yaml).toBeVisible();
+  expect(yaml).toHaveTextContent("needs: [lint, typecheck, unit]");
+  expect(yaml).toHaveTextContent("needs: build");
   expect(screen.getByText("All exercises complete!")).toBeVisible();
   click("Start over");
   expect(screen.getByText("0 / 5")).toBeVisible();
@@ -178,4 +182,32 @@ test("manual copy fallback and terminal clearing", () => {
   click("Terminal");
   click("Clear terminal");
   expect(screen.queryByText("Pipeline ready.")).toBeNull();
+});
+
+test("matrix failure allows peers to finish but skips dependent jobs", () => {
+  render(<App />);
+  click(/^Unit Tests /);
+  fireEvent.change(screen.getByLabelText("Environment"), {
+    target: { value: "Ubuntu 24" },
+  });
+  click("Fail a test");
+  run(4);
+  for (const job of ["Linting", "TypeCheck", "Unit Tests"])
+    expect(button(job + " · Running")).toBeVisible();
+  tick(1);
+  expect(screen.getByText(/✗ Vitest • Ubuntu \/ Node 24/)).toBeVisible();
+  tick(1);
+  expect(screen.getByText(/✓ Vitest • Windows \/ Node 24/)).toBeVisible();
+  for (const job of ["Build", "E2E Tests", "Deploy"])
+    expect(button(job + " · Skipped")).toBeVisible();
+});
+test("E2E failure preserves build and blocks only deployment", () => {
+  render(<App />);
+  click(/^E2E Tests /);
+  click("Fail a test");
+  run(10);
+  expect(button("Build · Passed")).toBeVisible();
+  expect(button("E2E Tests · Failed")).toBeVisible();
+  expect(button("Deploy · Skipped")).toBeVisible();
+  expect(screen.getByText(/Download build artifact/)).toBeVisible();
 });

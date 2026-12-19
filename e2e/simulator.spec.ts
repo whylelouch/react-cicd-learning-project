@@ -16,6 +16,7 @@ test("main deploys; history, practice and language survive reload", async ({
   await expect(page.getByText(/Deployment successful/)).toBeVisible({
     timeout: 18000,
   });
+  await expect(button(page, "E2E Tests · Passed")).toBeVisible();
   await button(page, "Русский").click();
   await page.reload();
   await expect(button(page, "Запустить пайплайн")).toBeVisible();
@@ -43,10 +44,10 @@ test("stop and retry on feature without deploy", async ({ page }) => {
   await expect(button(page, /feature\/demo · Stopped/)).toBeVisible();
 });
 test("failed test prevents build", async ({ page }) => {
-  await button(page, /^Test /).click();
+  await button(page, /^Unit Tests /).click();
   await button(page, "Fail a test").click();
   await button(page, "Run pipeline").click();
-  await expect(page.getByText(/Build and Deploy blocked/)).toBeVisible({
+  await expect(page.getByText(/Build, E2E and Deploy blocked/)).toBeVisible({
     timeout: 12000,
   });
   await expect(page.getByText(/Production build created/)).toHaveCount(0);
