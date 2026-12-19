@@ -52,7 +52,7 @@ The workflow lives in [`.github/workflows/pipeline.yml`](.github/workflows/pipel
 
 For a successful non-pull-request run on `main`, the workflow uploads `dist` as a Pages artifact. The `deploy` job waits for `ci` and publishes that artifact using GitHub's built-in permissions. You do not need a personal access token.
 
-The **GitHub** dialog links to a ZIP of the source code. CI generates it from the current commit. To make the download available locally after committing your changes, run:
+The **GitHub** menu lets you view or fork the repository, download the source code as a ZIP, or open the setup guide. CI generates it from the current commit. To make the download available locally after committing your changes, run:
 
 ```sh
 mkdir -p public
