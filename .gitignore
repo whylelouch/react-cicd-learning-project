@@ -4,4 +4,4 @@ dist/
 coverage/
 .DS_Store
 *.local
-public/deploylab.zip
+public/ci-cd-learning-project.zip

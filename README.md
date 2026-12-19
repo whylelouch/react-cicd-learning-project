@@ -1,10 +1,14 @@
-# DeployLab — CI/CD для React
+# CI/CD Learning Project
 
-Это два практикума в одном: тренажёр в браузере и настоящий процесс GitHub Actions для самого тренажёра. Кнопка запуска на сайте только имитирует процесс, а настоящие проверки запускаются событиями на GitHub. История и прогресс тренажёра сохраняются в браузере.
+Learn how a React change moves from checkout to deployment. This project pairs an interactive browser simulator with a real GitHub Actions workflow that tests, builds, and publishes the simulator itself.
 
-## 1. Локальная проверка
+**Run pipeline** starts a simulation only. It does not push code, contact GitHub, or publish your site. Real checks run on GitHub when you push to `main`, open or update a pull request targeting `main`, or start the workflow manually.
 
-Установите Git и Node.js 22.12+ (ветка 22). Распакуйте ZIP и перейдите в папку с package.json. Убедитесь, что при распаковке сохранилась скрытая папка .github.
+English is the default interface language. Use **EN / RU** in the header to switch between English and Russian. The browser stores your language preference, exercise progress, and the last 20 runs locally.
+
+## Run locally
+
+Use Git and Node.js 22.12 or later in the 22.x series. If you downloaded the ZIP, extract it and make sure the hidden `.github` directory is present. In the directory containing `package.json`, run:
 
 ```sh
 npm ci
@@ -14,34 +18,75 @@ npm run build
 npm run dev
 ```
 
-Откройте адрес Vite в браузере. Пройдите задания и изучите вкладку pipeline.yml. Ссылка на архив в меню GitHub рассчитана на опубликованный сайт: в CI архив создаётся из текущего коммита. Чтобы получить его локально после первого коммита, создайте каталог public и выполните `git archive --format=zip -o public/deploylab.zip HEAD`.
+Open the local URL printed by Vite.
 
-## 2. Первый деплой
+## Try the simulator
 
-Создайте пустой публичный репозиторий deploylab на GitHub без README. В Settings → Pages → Build and deployment → Source выберите GitHub Actions. Если настройка ещё недоступна, включите её после первого push и повторите запуск в Actions → Re-run all jobs. Замените YOUR_LOGIN в адресе ниже на своё имя пользователя GitHub.
+1. Run the pipeline on `main`. Follow the terminal output as each stage completes.
+2. Select `feature/demo` and run it again. This simulates a pull request into `main`. Notice which stage is skipped.
+3. Open **Test**, choose **Fail a test**, and run the pipeline. Which stages are blocked?
+4. Choose **Fix test**, return to `main`, and run the pipeline again.
+5. Open **pipeline.yml**. Find `needs: ci` and the `if` condition on the `deploy` job. Why are both necessary?
+
+Select any stage for an explanation. Use **History** to compare runs and **Guide** to review CI/CD terminology.
+
+## Publish your own copy
+
+1. Create an empty public GitHub repository named `ci-cd-learning-project`. Do not initialize it with a README.
+2. Under **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source. If Pages is not available yet, do this after your first push, then rerun the workflow.
+3. From the extracted project directory, run the following commands. Replace `YOUR_LOGIN` with your GitHub username. If you cloned the repository instead of downloading the ZIP, point your existing `origin` at your own repository before pushing.
 
 ```sh
 git init -b main
 git add .
-git commit -m "Start DeployLab"
-git remote add origin https://github.com/YOUR_LOGIN/deploylab.git
+git commit -m "Start CI/CD Learning Project"
+git remote add origin https://github.com/YOUR_LOGIN/ci-cd-learning-project.git
 git push -u origin main
 ```
 
-Откройте Actions → React CI/CD и выберите запуск. Сначала выполняется ci: checkout получает код, setup-node устанавливает Node.js, npm ci восстанавливает зависимости по lock-файлу, TypeScript проверяет типы, Vitest запускает тесты, Vite собирает dist. После этого upload-pages-artifact передаёт dist в GitHub Pages. Задание deploy получает права на публикацию и выдаёт ссылку на сайт. Токены вручную добавлять не нужно.
+4. Open **Actions → React CI/CD** and select the latest run. After deployment, the `deploy` job shows your site URL.
 
-## 3. Эксперимент с красным CI
+### What the workflow does
 
-1. Выполните `git switch -c feature/broken-test`.
-2. В src/pipeline.test.ts в первом тесте замените ожидаемое значение true на false. Запустите `npx vitest run`. Почему проверка упала?
-3. Выполните `git add src/pipeline.test.ts`, затем `git commit -m "Practice failing CI"` и `git push -u origin feature/broken-test`.
-4. Откройте pull request в main. Именно открытие PR, а не просто push в эту ветку, запускает workflow. В Checks найдите упавший шаг и сравните Expected и Received. Что стало со сборкой и публикацией?
-5. Верните правильное ожидание, измените заголовок страницы в index.html, выполните `git add src/pipeline.test.ts index.html`, `git commit -m "Fix tests and update title"` и `git push`.
-6. Дождитесь зелёного CI. Проверьте: deploy пропущен, так как это PR. Объедините PR и найдите новый запуск для main. Проверьте обновлённую вкладку сайта после деплоя.
+The workflow lives in [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml). The `ci` job checks out the code, sets up Node.js 22, installs locked dependencies with `npm ci`, checks TypeScript types, runs Vitest, packages the source code, and builds the site with Vite.
 
-## 4. Закрепление
+For a successful non-pull-request run on `main`, the workflow uploads `dist` as a Pages artifact. The `deploy` job waits for `ci` and publishes that artifact using GitHub's built-in permissions. You do not need a personal access token.
 
-- Найдите в .github/workflows/pipeline.yml триггеры on, зависимость needs и условия if. Почему одного needs недостаточно, чтобы исключить деплой из PR?
-- Установите в правилах защиты main обязательную проверку ci, чтобы нельзя было случайно объединить PR с красными тестами. Сам по себе workflow не запрещает merge.
-- Добавьте тест для ветки develop и повторите цикл. Для ручного запуска используйте Actions → React CI/CD → Run workflow. Публикация разрешена только из main.
-- Если публикация не проходит, проверьте источник Pages, разрешения Actions и правила окружения github-pages. Не кладите секреты в репозиторий: сайт публикует ZIP со всеми отслеживаемыми файлами.
+The **GitHub** dialog links to a ZIP of the source code. CI generates it from the current commit. To make the download available locally after committing your changes, run:
+
+```sh
+mkdir -p public
+git archive --format=zip -o public/ci-cd-learning-project.zip HEAD
+```
+
+**Never commit secrets.** The published archive includes all tracked files in the commit.
+
+## Experiment with a failing pull request
+
+1. Run `git switch -c feature/broken-test`.
+2. In the first test in `src/pipeline.test.ts`, change the expected value from `true` to `false`. Run `npx vitest run` and compare the expected and received values.
+3. Commit and push the change:
+
+   ```sh
+   git add src/pipeline.test.ts
+   git commit -m "Practice failing CI"
+   git push -u origin feature/broken-test
+   ```
+
+4. Open a pull request into `main`. Opening the pull request triggers CI; pushing to the feature branch alone does not. Inspect the failed step under **Checks**. What happened to the build and deployment?
+5. Restore the original expectation, change the page title in `index.html`, then push the fix:
+
+   ```sh
+   git add src/pipeline.test.ts index.html
+   git commit -m "Fix tests and update title"
+   git push
+   ```
+
+6. Verify that CI passes and deployment is skipped. Merge the pull request, follow the new run on `main`, and check the updated title on your published site.
+
+## Next steps
+
+- Require the `ci` status check in your branch protection rules. A workflow alone does not prevent merging a failing pull request.
+- Add a test for a `develop` branch and repeat the pull request exercise.
+- Try **Actions → React CI/CD → Run workflow**. Only `main` can deploy.
+- If deployment fails, check the Pages source, Actions permissions, and protection rules for the `github-pages` environment.

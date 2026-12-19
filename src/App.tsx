@@ -23,7 +23,7 @@ import {
   Rocket,
   SquareTerminal,
   Target,
-  Terminal,
+  Globe2,
   Trash2,
   Workflow,
   X,
@@ -32,13 +32,15 @@ import {
 import workflow from "../.github/workflows/pipeline.yml?raw";
 import { canDeploy } from "./pipeline";
 
+import { messages, type Language } from "./i18n";
+
 const stages = [
   {
     name: "Checkout",
     icon: GitPullRequest,
     color: "#ae91ff",
     command: "actions/checkout",
-    info: "Runner получает код выбранной ветки. В workflow за это отвечает actions/checkout. Затем setup-node подготавливает Node.js 22.",
+    info: "checkout",
     result: "Repository checked out",
   },
   {
@@ -46,7 +48,7 @@ const stages = [
     icon: Download,
     color: "#67afff",
     command: "npm ci",
-    info: "Устанавливает точные версии зависимостей из package-lock.json. Если он расходится с package.json, установка завершится ошибкой.",
+    info: "install",
     result: "Dependencies installed",
   },
   {
@@ -54,7 +56,7 @@ const stages = [
     icon: FlaskConical,
     color: "#f2c362",
     command: "vitest run",
-    info: "Сначала TypeScript проверяет типы, затем Vitest проверяет логику публикации. Ошибка остановит сборку. Для эксперимента включите ошибку тестов.",
+    info: "test",
     result: "TypeScript OK • 3 tests passed",
   },
   {
@@ -62,7 +64,7 @@ const stages = [
     icon: Box,
     color: "#f58fa9",
     command: "npm run build",
-    info: "Vite собирает оптимизированное приложение в dist. Для main эта папка передаётся следующему заданию как артефакт GitHub Pages.",
+    info: "build",
     result: "Production build created in dist/",
   },
   {
@@ -70,42 +72,42 @@ const stages = [
     icon: Rocket,
     color: "#5ce7ac",
     command: "GitHub Pages",
-    info: "Отдельное задание deploy ждёт успеха ci благодаря needs. Публикация на Pages разрешена для main, но не для pull request.",
+    info: "deploy",
     result: "Deployment successful (simulation)",
   },
 ];
 const tasks = [
   [
-    "Первый запуск",
-    "Запустите пайплайн и проследите, как код проходит все этапы от Checkout до Deploy.",
-    "Выберите main и нажмите зелёную кнопку запуска. Дождитесь завершения всех пяти этапов.",
+    "first",
+    "firstBody",
+    "firstHint",
   ],
   [
-    "Проверка ветки",
-    "Переключитесь на feature/demo и запустите проверку. Посмотрите, что произойдёт с Deploy.",
-    "Нажмите на название ветки над схемой. Этот запуск имитирует pull request в main.",
+    "branchTask",
+    "branchBody",
+    "branchHint",
   ],
   [
-    "Сломайте тест",
-    "Откройте этап Test, включите ошибку и запустите пайплайн. Какие этапы не выполнятся?",
-    "Нажмите на колбу и выберите «Включить ошибку». Ошибка в CI блокирует публикацию.",
+    "breakTask",
+    "breakBody",
+    "breakHint",
   ],
   [
-    "Исправьте сборку",
-    "Отключите ошибку в Test и выполните успешный деплой из main.",
-    "Откройте Test, исправьте ошибку и вернитесь в main перед запуском.",
+    "fixTask",
+    "fixBody",
+    "fixHint",
   ],
   [
-    "Изучите workflow",
-    "Откройте вкладку pipeline.yml и найдите условие запуска задания deploy.",
-    "Ищите строку if после needs: ci. Она проверяет событие и имя ветки.",
+    "readTask",
+    "readBody",
+    "readHint",
   ],
 ];
 const initial = [
-  "DeployLab CLI v1.0.0",
-  "Проект react-app инициализирован",
-  "Пайплайн готов к запуску.",
-  "Нажмите «Запустить пайплайн», чтобы начать.",
+  "CI/CD Learning Project CLI v1.0.0",
+  "initialized",
+  "ready",
+  "start",
 ];
 type Run = {
   branch: string;
@@ -123,9 +125,21 @@ function Github() {
   );
 }
 export default function App() {
+  const [language, setLanguage] = useState<Language>(() => localStorage.getItem("language") === "ru" ? "ru" : "en");
+  const t = messages[language];
+  function translate(key: string) {
+    if (Object.prototype.hasOwnProperty.call(t, key)) return t[key as keyof typeof t];
+    // Older runs saved status labels and stop messages in Russian.
+    const legacy = (Object.keys(messages.ru) as (keyof typeof t)[]).find(k => messages.ru[k] === key);
+    return legacy ? t[legacy] : key;
+  }
+  useEffect(() => {
+    document.documentElement.lang = language;
+    localStorage.setItem("language", language);
+  }, [language]);
   const [branch, branchSet] = useState("main"),
     [bug, setBug] = useState(false),
-    [status, setStatus] = useState("Ожидание"),
+    [status, setStatus] = useState("idle"),
     [seconds, tick] = useState(0);
   const [logs, write] = useState(initial),
     [yaml, showYaml] = useState(false),
@@ -139,10 +153,10 @@ export default function App() {
       JSON.parse(localStorage.getItem("runs") || "[]"),
     );
   const consoleRef = useRef<HTMLDivElement>(null);
-  const running = status === "В процессе",
+  const running = status === "running",
     active = Math.floor(seconds / 2),
-    failed = status === "Ошибка",
-    done = status === "Успешно",
+    failed = status === "failed",
+    done = status === "success",
     task = tasks[progress],
     stage = stages.find((s) => s.name === modal);
   function advance() {
@@ -150,7 +164,7 @@ export default function App() {
     toggleHint(false);
   }
   function reset() {
-    setStatus("Ожидание");
+    setStatus("idle");
     tick(0);
     write(initial);
     showYaml(false);
@@ -165,16 +179,16 @@ export default function App() {
           status: result,
           duration,
           logs: list,
-          time: new Date().toLocaleString("ru"),
+          time: new Date().toISOString(),
         },
         ...runs,
       ].slice(0, 20),
     );
     if (
-      (result === "Успешно" &&
+      (result === "success" &&
         ((branch === "main" && [0, 3].includes(progress)) ||
           (branch !== "main" && progress === 1))) ||
-      (progress === 2 && result === "Ошибка")
+      (progress === 2 && result === "failed")
     )
       advance();
   }
@@ -195,7 +209,7 @@ export default function App() {
       const list = [...logs, `✓ ${stages[active].result}`];
       if (active === 2 && bug)
         finish(
-          "Ошибка",
+          "failed",
           [
             ...logs,
             "✗ FAIL canDeploy: expected false, received true",
@@ -203,9 +217,9 @@ export default function App() {
           ],
           next,
         );
-      else if (active === 4) finish("Успешно", list, next);
+      else if (active === 4) finish("success", list, next);
       else if (active === 3 && !canDeploy(branch, true))
-        finish("Успешно", [...list, "→ Deploy skipped: not main"], next);
+        finish("success", [...list, "→ Deploy skipped: not main"], next);
       else write([...list, `$ ${stages[active + 1].command}`]);
     }, 1000);
     return () => clearTimeout(timer);
@@ -223,47 +237,57 @@ export default function App() {
       <header>
         <div className="wrap flex items-center justify-between">
           <div className="logo">
-            <span>
-              <Terminal size={24} strokeWidth={3} />
-            </span>
-            DeployLab
+            <svg viewBox="0 0 46 32" width="44" height="32" fill="none" aria-hidden="true">
+              <path d="M27 11 30 8C40-2 51 20 38 25 27 29 18 1 8 7-3 13 6 34 17 23L20 20" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+              <path d="m13 18 10-2-2 10" fill="currentColor" />
+            </svg>
+            <div>CI/CD <span>Learning Project</span></div>
           </div>
           <nav>
             {[
-              [Workflow, "Тренажёр"],
-              [History, "История"],
-              [BookOpen, "Справочник"],
+              [Workflow, "simulator"],
+              [History, "history"],
+              [BookOpen, "guide"],
             ].map(([I, label]) => (
               <button
-                key={String(label)}
+                key={translate(String(label))}
                 className={
                   modal === label ||
-                  (!["История", "Справочник"].includes(modal) &&
-                    label === "Тренажёр")
+                  (!["history", "guide"].includes(modal) &&
+                    label === "simulator")
                     ? "current"
                     : ""
                 }
-                onClick={() => open(label === "Тренажёр" ? "" : String(label))}
+                onClick={() => open(label === "simulator" ? "" : String(label))}
               >
                 <I size={17} />
-                {String(label)}
+                {translate(String(label))}
               </button>
             ))}
           </nav>
-          <button
+          <div className="header-actions">
+          <div className="languages">
+            <Globe2 size={16} aria-hidden="true" />
+            {(["en", "ru"] as const).map(lang => (
+              <button key={lang} lang={lang} aria-label={lang === "en" ? "English" : "Русский"}
+                aria-pressed={language === lang} onClick={() => setLanguage(lang)}>{lang.toUpperCase()}</button>
+            ))}
+          </div>
+          <button aria-label="GitHub"
             className="github outlineBtn"
-            onClick={() => open("Проект на GitHub")}
+            onClick={() => open("github")}
           >
             <Github />
-            GitHub <ArrowUpRight size={15} />
+            <span>GitHub</span> <ArrowUpRight size={15} />
           </button>
+          </div>
         </div>
       </header>
       <main className="wrap">
         <section className="intro flex justify-between items-center gap-6">
           <div>
             <div className="flex items-center gap-4">
-              <h1>CI/CD-пайплайн</h1>
+              <h1>{t.title}</h1>
               <span className="react">
                 <svg
                   width="19"
@@ -286,11 +310,11 @@ export default function App() {
                 React
               </span>
             </div>
-            <p>Изучайте CI/CD на практике в интерактивной песочнице</p>
+            <p>{t.subtitle}</p>
           </div>
           <div className="flex gap-3">
             <button
-              title="Сбросить запуск"
+              title={t.reset}
               disabled={running}
               className="reset outlineBtn"
               onClick={() => {
@@ -306,13 +330,13 @@ export default function App() {
               onClick={() => {
                 if (running)
                   finish(
-                    "Остановлен",
-                    [...logs, "→ Остановлено пользователем"],
+                    "stopped",
+                    [...logs, "stopLog"],
                     seconds,
                   );
                 else {
                   reset();
-                  setStatus("В процессе");
+                  setStatus("running");
                   write([`→ ${branch} • simulation`, "$ actions/checkout"]);
                 }
               }}
@@ -322,7 +346,7 @@ export default function App() {
               ) : (
                 <Play size={17} fill="currentColor" />
               )}
-              {running ? "Остановить" : "Запустить пайплайн"}
+              {running ? t.stop : t.run}
             </button>
           </div>
         </section>
@@ -330,13 +354,13 @@ export default function App() {
           <div className="bar">
             <div className="group">
               <Workflow size={20} />
-              <b>Пайплайн</b>
+              <b>{t.pipeline}</b>
               <label>
                 <GitBranch size={15} />
                 {branch}
                 <ChevronDown size={14} />
                 <select
-                  aria-label="Ветка"
+                  aria-label={t.branch}
                   disabled={running}
                   value={branch}
                   onChange={(e) => {
@@ -356,7 +380,7 @@ export default function App() {
                 }
               >
                 <i />
-                {status}
+                {translate(status)}
               </span>
               <span className="timer">
                 <Clock3 size={16} />
@@ -396,7 +420,7 @@ export default function App() {
                     )}
                   </div>
                   <strong>{name}</strong>
-                  <small>{skipped ? "Пропущено" : command}</small>
+                  <small>{skipped ? t.skipped : command}</small>
                   {i < 4 && (
                     <div className="link">
                       <ChevronRight size={17} />
@@ -416,7 +440,7 @@ export default function App() {
                   onClick={() => showYaml(false)}
                 >
                   <SquareTerminal size={18} />
-                  Терминал
+                  {t.terminal}
                 </button>
                 <button
                   className={yaml ? "on" : ""}
@@ -431,16 +455,16 @@ export default function App() {
               </div>
               <div className="group">
                 <button
-                  title="Копировать"
+                  title={t.copy}
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(
-                        yaml ? workflow : logs.join("\n"),
+                        yaml ? workflow : logs.map(translate).join("\n"),
                       );
                       copy(true);
                       setTimeout(() => copy(false), 1600);
                     } catch {
-                      open("Скопируйте текст вручную");
+                      open("manual");
                     }
                   }}
                 >
@@ -448,7 +472,7 @@ export default function App() {
                 </button>
                 {!yaml && (
                   <button
-                    title="Очистить терминал"
+                    title={t.clear}
                     disabled={running}
                     onClick={() => write([])}
                   >
@@ -480,7 +504,7 @@ export default function App() {
                           {["$", "✓", "✓", "→"][i]}{" "}
                         </span>
                       )}
-                      {line}
+                      {translate(line)}
                     </div>
                   ))}
                   <div>
@@ -496,7 +520,7 @@ export default function App() {
             <div className="bar">
               <div className="group">
                 <Target size={20} className="green" />
-                <b>Практика</b>
+                <b>{t.practice}</b>
               </div>
               <span className="count">{progress} / 5</span>
             </div>
@@ -508,24 +532,24 @@ export default function App() {
               </div>
               <h2>
                 {task
-                  ? `${progress + 1}. ${task[0]}`
-                  : "Все задания выполнены!"}
+                  ? `${progress + 1}. ${translate(task[0])}`
+                  : t.complete}
               </h2>
               <p>
-                {task?.[1] ||
-                  "Теперь настройте GitHub Actions в своём репозитории."}
+                {task ? translate(task[1]) :
+                  t.next}
               </p>
               {task ? (
                 <>
                   <button className="hint" onClick={() => toggleHint(!hint)}>
                     <Lightbulb size={17} />
-                    {hint ? "Скрыть подсказку" : "Подсказка"}
+                    {hint ? t.hide : t.hint}
                     <ChevronDown
                       size={15}
                       className={hint ? "rotate-180" : ""}
                     />
                   </button>
-                  {hint && <p>{task[2]}</p>}
+                  {hint && <p>{translate(task[2])}</p>}
                 </>
               ) : (
                 <button
@@ -535,7 +559,7 @@ export default function App() {
                     reset();
                   }}
                 >
-                  Начать заново
+                  {t.restart}
                 </button>
               )}
             </div>
@@ -543,7 +567,7 @@ export default function App() {
         </div>
         <footer>
           <span>
-            <Activity size={15} /> Локальная симуляция
+            <Activity size={15} /> {t.local}
           </span>
           <span>
             <Zap size={14} /> GitHub Actions
@@ -559,8 +583,8 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bar">
-              <h2>{modal}</h2>
-              <button autoFocus aria-label="Закрыть" onClick={() => open("")}>
+              <h2>{selected ? `${t.runLabel} #${Number(modal.split("#")[1]) + 1}` : translate(modal)}</h2>
+              <button autoFocus aria-label={t.close} onClick={() => open("")}>
                 <X size={20} />
               </button>
             </div>
@@ -568,7 +592,7 @@ export default function App() {
               {stage && (
                 <>
                   <code>{stage.command}</code>
-                  <p>{stage.info}</p>
+                  <p>{translate(stage.info)}</p>
                   {stage.name === "Test" && (
                     <button
                       className="primary"
@@ -579,51 +603,47 @@ export default function App() {
                         open("");
                       }}
                     >
-                      {bug ? "Исправить ошибку" : "Включить ошибку"}
+                      {bug ? t.fix : t.fail}
                     </button>
                   )}
                 </>
               )}
-              {modal === "История" &&
+              {modal === "history" &&
                 (!runs.length ? (
-                  <p>Здесь появятся последние 20 запусков в этом браузере.</p>
+                  <p>{t.empty}</p>
                 ) : (
                   runs.map((r, i) => (
                     <button
                       className="row"
                       key={i}
-                      onClick={() => open(`Запуск #${i}`)}
+                      onClick={() => open(`run #${i}`)}
                     >
-                      {r.time} · {r.branch} · {r.status} · {r.duration} с{" "}
+                      {r.time.endsWith("Z") ? new Date(r.time).toLocaleString(language) : r.time} · {r.branch} · {translate(r.status)} · {r.duration} {t.seconds}{" "}
                       <ChevronRight size={16} />
                     </button>
                   ))
                 ))}
               {selected && (
                 <>
-                  <pre>{selected.logs.join("\n")}</pre>
-                  <button className="hint" onClick={() => open("История")}>
-                    К истории
+                  <pre>{selected.logs.map(translate).join("\n")}</pre>
+                  <button className="hint" onClick={() => open("history")}>
+                    {t.back}
                   </button>
                 </>
               )}
-              {modal === "Справочник" && (
+              {modal === "guide" && (
                 <>
-                  <b>CI — непрерывная интеграция</b>
+                  <b>{t.ci}</b>
                   <p>
-                    При каждом pull request в main GitHub автоматически
-                    проверяет типы, тесты и сборку на отдельной машине — runner.
+                    {t.ciBody}
                   </p>
-                  <b>CD — непрерывное развёртывание</b>
+                  <b>{t.cd}</b>
                   <p>
-                    После успешной проверки изменений в main GitHub публикует
-                    готовую сборку на Pages.
+                    {t.cdBody}
                   </p>
                   <b>Workflow → Job → Step</b>
                   <p>
-                    Файл YAML описывает процесс. Он состоит из заданий, а каждое
-                    задание — из последовательных шагов. Выберите этап, чтобы
-                    узнать больше.
+                    {t.structure}
                   </p>
                   {stages.map((s) => (
                     <button
@@ -637,24 +657,21 @@ export default function App() {
                   ))}
                 </>
               )}
-              {modal === "Проект на GitHub" && (
+              {modal === "github" && (
                 <>
                   <p>
-                    Тренажёр работает локально. Чтобы запустить настоящий CI/CD,
-                    скачайте исходники с workflow и распакуйте архив.
+                    {t.source}
                   </p>
-                  <a className="primary" href="./deploylab.zip" download>
+                  <a className="primary" href="./ci-cd-learning-project.zip" download>
                     <Download size={18} />
-                    Скачать проект (.zip)
+                    {t.download}
                   </a>
-                  <p>1. Создайте пустой репозиторий на GitHub.</p>
+                  <p>{t.create}</p>
                   <p>
-                    2. В Settings → Pages выберите GitHub Actions как источник
-                    публикации.
+                    {t.pages}
                   </p>
                   <p>
-                    3. Отправьте файлы в main по инструкции в README.md. На
-                    вкладке Actions откройте React CI/CD.
+                    {t.push}
                   </p>
                   <a
                     className="hint"
@@ -662,12 +679,12 @@ export default function App() {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Создать репозиторий <ArrowUpRight size={16} />
+                    {t.repo} <ArrowUpRight size={16} />
                   </a>
                 </>
               )}
-              {modal === "Скопируйте текст вручную" && (
-                <pre>{yaml ? workflow : logs.join("\n")}</pre>
+              {modal === "manual" && (
+                <pre>{yaml ? workflow : logs.map(translate).join("\n")}</pre>
               )}
             </div>
           </article>
