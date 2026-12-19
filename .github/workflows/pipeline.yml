@@ -9,33 +9,88 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  ci:
+  lint:
+    name: Linting
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Lint TypeScript and React Hooks
-        run: npx eslint . --max-warnings 0
-      - name: Check formatting
-        run: npx prettier . --check
+      - uses: ./.github/actions/setup
+      - run: npx eslint . --max-warnings 0
+      - run: npx prettier . --check
+
+  typecheck:
+    name: TypeCheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
       - run: npx tsc --noEmit
+
+  unit:
+    name: Unit Tests (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+        with:
+          node-version: ${{ matrix.node }}
       - name: Unit, component and integration tests with coverage gates
         run: npx vitest run --coverage
       - name: Save coverage report
         if: always() && hashFiles('coverage/coverage-summary.json') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: coverage
+          name: coverage-${{ matrix.os }}-node-${{ matrix.node }}
           path: coverage/
           retention-days: 14
+
+  build:
+    name: Build
+    needs: [lint, typecheck, unit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      artifact-id: ${{ steps.bundle.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
       - name: Package downloadable sources
         run: mkdir -p public && git archive --format=zip -o public/ci-cd-learning-project.zip HEAD
       - run: npm run build -- --base=./
+      - id: bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  e2e:
+    name: E2E Tests
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v5
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          merge-multiple: true
+          path: dist/
       - name: Install Chromium and system dependencies
         run: npx playwright install --with-deps --only-shell chromium
       - name: Browser scenarios and axe-core accessibility checks
@@ -53,9 +108,11 @@ jobs:
           path: dist
 
   deploy:
-    needs: ci
+    name: Deploy
+    needs: e2e
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write

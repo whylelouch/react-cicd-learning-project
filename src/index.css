@@ -771,3 +771,198 @@ footer {
   margin: 5px 6px;
   border-color: #343842;
 }
+.graph {
+  grid-template-columns: 1fr 1fr minmax(278px, 2fr) repeat(3, 1fr);
+  align-items: center;
+  padding: 24px 1.5%;
+}
+.graph > .stage {
+  transform: translateY(22px);
+}
+.graph > .stage small {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.fork {
+  position: relative;
+  padding-inline: 22px;
+}
+.fork:before,
+.fork:after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: calc(25% - 30px);
+  border-top: 2px dashed #555d71;
+}
+.fork:before {
+  right: calc(100% - 22px);
+}
+.fork:after {
+  left: calc(100% - 22px);
+}
+.parallel {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  background: #161a22;
+  border: 1px solid #363e4d;
+  border-radius: 16px;
+}
+.parallel-title {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  color: #d5dae6;
+  padding: 0 3px 3px;
+  font-weight: 600;
+}
+.parallel-title span {
+  margin-left: auto;
+  font: 11px var(--mono);
+  color: #a6b2cb;
+}
+.check-job {
+  flex-direction: row;
+  gap: 10px;
+  padding: 6px 9px;
+  background: #1d222d;
+  border: 1px solid #303746;
+  border-radius: 10px;
+  flex-wrap: wrap;
+}
+.check-job:hover,
+.check-job.live {
+  border-color: currentColor;
+}
+.check-job.pass {
+  border-color: #31574c;
+}
+.check-job .tile {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  margin: 0;
+}
+.check-job .tile span {
+  padding: 1px;
+  right: -5px;
+  bottom: -4px;
+}
+.check-job .tile span svg {
+  width: 12px;
+  height: 12px;
+}
+.check-job strong {
+  font-size: 14px;
+}
+.check-job small {
+  margin-left: auto;
+  font-size: 10px;
+  color: #acb5c5;
+}
+.matrix {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: 100%;
+  font: 11px var(--mono);
+  color: #b7c1d3;
+}
+.matrix span {
+  background: #131821;
+  padding: 4px 1px;
+  border-radius: 5px;
+}
+.matrix .working {
+  color: #f2c362;
+}
+.blocked .tile {
+  color: #9098a9;
+}
+.blocked .tile span {
+  background: #adb5c5;
+}
+.target {
+  margin: 0 0 16px;
+  justify-content: space-between;
+}
+.target select {
+  position: static;
+  opacity: 1;
+  background: #13161c;
+  border-radius: 5px;
+  padding: 8px;
+  width: auto;
+}
+@media (max-width: 1100px) {
+  .graph > .stage small,
+  .check-job small {
+    display: none;
+  }
+  .graph > .stage {
+    transform: translateY(17px);
+  }
+  .graph > .stage strong {
+    font-size: 14px;
+  }
+  .graph > .stage .tile {
+    width: 60px;
+    height: 60px;
+    border-radius: 16px;
+  }
+  .graph .link {
+    top: 30px;
+    left: calc(50% + 37px);
+    width: calc(100% - 74px);
+  }
+}
+@media (max-width: 790px) {
+  .graph {
+    grid-template-columns: repeat(6, 1fr);
+    row-gap: 20px;
+    padding: 20px 10px;
+  }
+  .graph > .stage {
+    grid-column: span 2;
+    transform: none;
+  }
+  .graph > .stage:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .fork {
+    grid-column: 1/-1;
+    padding: 0;
+    width: min(100%, 420px);
+    margin: auto;
+  }
+  .fork:before,
+  .fork:after {
+    left: 50%;
+    right: auto;
+    height: 20px;
+    width: 0;
+    border-left: 2px dashed #555d71;
+    border-top: none;
+  }
+  .fork:before {
+    top: -20px;
+  }
+  .fork:after {
+    top: 100%;
+  }
+  .check-job small {
+    display: block;
+  }
+  .graph > .stage strong {
+    font-size: 13px;
+  }
+}
+@media (min-width: 791px) and (max-width: 1230px) {
+  .matrix {
+    font-size: 10px;
+    letter-spacing: -0.35px;
+  }
+}

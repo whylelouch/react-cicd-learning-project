@@ -1,20 +1,27 @@
 export type Language = "en" | "ru";
 
 const en = {
+  parallel: "Parallel checks",
+  environment: "Environment",
+  failureSet: "Failure configured",
+  lint: "ESLint checks code and React Hooks. Prettier checks formatting. This job runs alongside TypeCheck and Unit Tests.",
+  types:
+    "TypeScript checks types without emitting files. Build waits for this job and all other checks.",
+  e2e: "Playwright opens the downloaded build in Chromium. Browser scenarios and axe-core accessibility checks must pass before Deploy. Try failing a browser test: Build stays green.",
   checkout:
-    "The runner uses actions/checkout to fetch the selected branch. Then setup-node prepares Node.js 22.",
+    "Each check gets its own runner. It checks out the code and prepares Node.js 22 or 24.",
   install:
     "npm ci installs the exact versions listed in package-lock.json. If the lockfile and package.json disagree, installation fails.",
-  test: "Vitest checks the logic, components and coverage before Build. Try failing a test here. In CI, Playwright and axe-core also check the built app before deployment.",
+  test: "Lint, TypeScript and Vitest run in parallel. Vitest runs on Ubuntu and Windows with Node.js 22 and 24. With fail-fast: false, other environments finish even if one fails.",
   build:
-    "Vite builds the production app in dist. On main, the workflow passes this folder to the next job as a GitHub Pages artifact.",
+    "After all checks pass, Vite builds dist once. Playwright and axe-core check that same artifact before publication.",
   deploy:
-    "The deploy job uses needs to wait for ci to pass. Only main can publish to Pages, and pull requests never deploy.",
+    "The deploy job waits for E2E tests via needs. Only main can publish to Pages, and pull requests never deploy.",
   first: "Your first run",
   firstBody:
-    "Run the pipeline and follow your code through all five stages, from Checkout to Deploy.",
+    "Run the pipeline and follow your code through all stages, from Checkout to Deploy.",
   firstHint:
-    "Select main and click Run pipeline. Wait for all five stages to finish.",
+    "Select main and click Run pipeline. Wait for all stages to finish.",
   branchTask: "Try another branch",
   branchBody:
     "Switch to feature/demo and run the pipeline. What happens to Deploy?",
@@ -22,18 +29,18 @@ const en = {
     "Click the branch name above the diagram. This run simulates a pull request into main.",
   breakTask: "Break a test",
   breakBody:
-    "Open Test, introduce a failure, and run the pipeline. Which stages get blocked?",
+    "Open Unit Tests, introduce a failure, and run the pipeline. Which stages get blocked?",
   breakHint:
     "Click the flask and select Fail a test. A failed check prevents deployment.",
   fixTask: "Fix the build",
   fixBody: "Fix the failing test and deploy successfully from main.",
   fixHint:
-    "Open Test, click Fix test, and switch back to main before running the pipeline.",
+    "Open Unit Tests, click Fix test, and switch back to main before running the pipeline.",
   readTask: "Explore the workflow",
   readBody:
     "Open the pipeline.yml tab and find the condition that controls when the deploy job runs.",
   readHint:
-    "Look for the if clause after needs: ci. It checks the event and branch name.",
+    "Look for the if clause after needs: e2e. It checks the event and branch name.",
   initialized: "Project react-app initialized",
   ready: "Pipeline ready.",
   start: "Click “Run pipeline” to begin.",
@@ -94,20 +101,27 @@ const en = {
 };
 
 const ru: typeof en = {
+  parallel: "Параллельно",
+  environment: "Окружение",
+  failureSet: "Ошибка настроена",
+  lint: "ESLint проверяет код и React Hooks, а Prettier — форматирование. Обе проверки идут в одном задании параллельно с TypeCheck и Unit Tests.",
+  types:
+    "TypeScript проверяет типы без генерации файлов. Сборка ждёт эту проверку и остальные задания.",
+  e2e: "Playwright запускает скачанную сборку в Chromium. До публикации должны пройти браузерные сценарии и проверки доступности axe-core. Включите ошибку: сборка останется успешной, но Deploy не запустится.",
   checkout:
-    "Runner получает код выбранной ветки. В workflow за это отвечает actions/checkout. Затем setup-node подготавливает Node.js 22.",
+    "Каждая проверка получает отдельный runner. Он скачивает код и настраивает Node.js 22 или 24.",
   install:
     "Устанавливает точные версии зависимостей из package-lock.json. Если он расходится с package.json, установка завершится ошибкой.",
-  test: "До сборки Vitest проверяет логику, компоненты и покрытие. Попробуйте включить ошибку тестов. В CI перед публикацией Playwright и axe-core также проверяют собранное приложение.",
+  test: "Линтер, TypeScript и Vitest работают параллельно. Vitest запускается на Ubuntu и Windows с Node.js 22 и 24. При fail-fast: false ошибка в одном окружении не отменяет остальные проверки.",
   build:
-    "Vite собирает оптимизированное приложение в dist. Для main эта папка передаётся следующему заданию как артефакт GitHub Pages.",
+    "После успешных проверок Vite один раз собирает приложение в dist. Перед публикацией Playwright и axe-core проверяют этот же артефакт.",
   deploy:
-    "Отдельное задание deploy ждёт успеха ci благодаря needs. Публикация на Pages разрешена для main, но не для pull request.",
+    "Благодаря needs задание deploy ждёт успешного завершения E2E-тестов. Публикация на Pages разрешена для main, но не для pull request.",
   first: "Первый запуск",
   firstBody:
     "Запустите пайплайн и проследите, как код проходит все этапы от Checkout до Deploy.",
   firstHint:
-    "Выберите main и нажмите зелёную кнопку запуска. Дождитесь завершения всех пяти этапов.",
+    "Выберите main и нажмите зелёную кнопку запуска. Дождитесь завершения всех этапов.",
   branchTask: "Проверка ветки",
   branchBody:
     "Переключитесь на feature/demo и запустите проверку. Посмотрите, что произойдёт с Deploy.",
@@ -115,17 +129,18 @@ const ru: typeof en = {
     "Нажмите на название ветки над схемой. Этот запуск имитирует pull request в main.",
   breakTask: "Сломайте тест",
   breakBody:
-    "Откройте этап Test, включите ошибку и запустите пайплайн. Какие этапы не выполнятся?",
+    "Откройте этап Unit Tests, включите ошибку и запустите пайплайн. Какие этапы не выполнятся?",
   breakHint:
     "Нажмите на колбу и выберите «Включить ошибку». Ошибка в CI блокирует публикацию.",
   fixTask: "Исправьте сборку",
-  fixBody: "Отключите ошибку в Test и выполните успешный деплой из main.",
-  fixHint: "Откройте Test, исправьте ошибку и вернитесь в main перед запуском.",
+  fixBody: "Отключите ошибку в Unit Tests и выполните успешный деплой из main.",
+  fixHint:
+    "Откройте Unit Tests, исправьте ошибку и вернитесь в main перед запуском.",
   readTask: "Изучите workflow",
   readBody:
     "Откройте вкладку pipeline.yml и найдите условие запуска задания deploy.",
   readHint:
-    "Ищите строку if после needs: ci. Она проверяет событие и имя ветки.",
+    "Ищите строку if после needs: e2e. Она проверяет событие и имя ветки.",
   initialized: "Проект react-app инициализирован",
   ready: "Пайплайн готов к запуску.",
   start: "Нажмите «Запустить пайплайн», чтобы начать.",

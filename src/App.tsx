@@ -1,6 +1,9 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   Activity,
+  ScanLine,
+  Braces,
+  MonitorCheck,
   ArrowUpRight,
   BookOpen,
   Box,
@@ -36,6 +39,7 @@ import { canDeploy, completesTask } from "./pipeline";
 
 import { messages, type Language } from "./i18n";
 
+const matrix = ["Ubuntu 22", "Ubuntu 24", "Windows 22", "Windows 24"];
 const stages = [
   {
     name: "Checkout",
@@ -54,12 +58,28 @@ const stages = [
     result: "Dependencies installed",
   },
   {
-    name: "Test",
+    name: "Linting",
+    icon: ScanLine,
+    color: "#6ae1c7",
+    command: "eslint . && prettier . --check",
+    info: "lint",
+    result: "ESLint + Prettier passed",
+  },
+  {
+    name: "TypeCheck",
+    icon: Braces,
+    color: "#78baff",
+    command: "tsc --noEmit",
+    info: "types",
+    result: "TypeScript passed",
+  },
+  {
+    name: "Unit Tests",
     icon: FlaskConical,
     color: "#f2c362",
     command: "vitest run --coverage",
     info: "test",
-    result: "TypeScript OK • Tests and coverage passed",
+    result: "Tests and coverage passed",
   },
   {
     name: "Build",
@@ -68,6 +88,14 @@ const stages = [
     command: "npm run build",
     info: "build",
     result: "Production build created in dist/",
+  },
+  {
+    name: "E2E Tests",
+    icon: MonitorCheck,
+    color: "#b69bff",
+    command: "npx playwright test",
+    info: "e2e",
+    result: "Playwright + axe-core passed",
   },
   {
     name: "Deploy",
@@ -206,7 +234,8 @@ export default function App() {
     localStorage.setItem("language", language);
   }, [language]);
   const [branch, branchSet] = useState("main"),
-    [bug, setBug] = useState(false),
+    [bug, setBug] = useState(""),
+    [target, setTarget] = useState(matrix[0]),
     [status, setStatus] = useState("idle"),
     [seconds, tick] = useState(0);
   const [logs, write] = useState(initial),
@@ -265,22 +294,59 @@ export default function App() {
   const onTick = useEffectEvent(() => {
     const next = seconds + 1;
     tick(next);
+    const results = (start: number) =>
+      matrix
+        .slice(start, start + 2)
+        .map(
+          (env) =>
+            `${env === bug ? "✗" : "✓"} Vitest • ${env.replace(" ", " / Node ")}`,
+        );
+    if (next === 5) {
+      write([...logs, `✓ ${stages[2].result}`, ...results(0)]);
+      return;
+    }
     if (next % 2) return;
-    const list = [...logs, `✓ ${stages[active].result}`];
-    if (active === 2 && bug)
+    const list = [...logs];
+    if (next === 6) {
+      list.push(`✓ ${stages[3].result}`, ...results(2));
+      if (matrix.includes(bug)) {
+        finish(
+          "failed",
+          [
+            ...list,
+            "✗ FAIL canDeploy: expected false, received true",
+            "✗ Build, E2E and Deploy blocked",
+          ],
+          next,
+        );
+        return;
+      }
+    }
+    if (next === 10 && bug === "E2E") {
       finish(
         "failed",
-        [
-          ...logs,
-          "✗ FAIL canDeploy: expected false, received true",
-          "✗ Build and Deploy blocked",
-        ],
+        [...list, "✗ Playwright: browser assertion failed", "✗ Deploy blocked"],
         next,
       );
-    else if (active === 4) finish("success", list, next);
-    else if (active === 3 && !canDeploy(branch, true))
+      return;
+    }
+    const index = active < 2 ? active : active + 2;
+    list.push(`✓ ${stages[index].result}`);
+    if (next === 12) finish("success", list, next);
+    else if (next === 10 && !canDeploy(branch, true))
       finish("success", [...list, "→ Deploy skipped: not main"], next);
-    else write([...list, `$ ${stages[active + 1].command}`]);
+    else if (next === 4)
+      write([
+        ...list,
+        ...stages.slice(2, 5).map((job) => `$ ${job.command}`),
+        "→ Node 22 / 24 × Ubuntu / Windows • fail-fast: false",
+      ]);
+    else
+      write([
+        ...list,
+        ...(next === 8 ? ["→ Download build artifact: dist/"] : []),
+        `$ ${stages[index + 1].command}`,
+      ]);
   });
   useEffect(() => {
     if (!running) return;
@@ -294,6 +360,89 @@ export default function App() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
+  function node(i: number) {
+    const { name, icon: Icon, color, command } = stages[i];
+    const parallel = i >= 2 && i <= 4;
+    const phase = parallel ? 2 : i > 4 ? i - 2 : i;
+    const skipped =
+      (done && i === 7 && branch !== "main") || (failed && phase >= active);
+    const bad = (i === 4 && matrix.includes(bug)) || (i === 6 && bug === "E2E");
+    const complete = active > phase || (i === 2 && seconds >= 5);
+    const pass = complete && !bad;
+    const live = running && phase === active && !complete;
+    const state = skipped
+      ? t.skipped
+      : pass
+        ? t.success
+        : live
+          ? t.running
+          : bad && complete
+            ? t.failed
+            : bad
+              ? t.failureSet
+              : t.idle;
+    return (
+      <button
+        key={name}
+        className={`stage ${pass ? "pass" : ""} ${live ? "live" : ""} ${parallel ? "check-job" : ""} ${skipped ? "blocked" : ""}`}
+        style={{ color }}
+        onClick={() => open(name)}
+        aria-label={`${name} · ${state}`}
+      >
+        <div className="tile">
+          <Icon size={parallel ? 21 : 32} strokeWidth={1.8} />
+          {(bad || pass || live || skipped) && (
+            <span className={bad && !live && !skipped ? "bad" : ""}>
+              {skipped ? (
+                "–"
+              ) : live ? (
+                <LoaderCircle className="animate-spin" />
+              ) : bad ? (
+                <X />
+              ) : (
+                <Check />
+              )}
+            </span>
+          )}
+        </div>
+        <strong>{name}</strong>
+        {i === 4 ? (
+          <div className="matrix">
+            {matrix.map((env, k) => {
+              const ready = seconds >= (k < 2 ? 5 : 6);
+              const broken = bug === env;
+              return (
+                <span
+                  key={env}
+                  className={
+                    ready ? (broken ? "red" : "green") : live ? "working" : ""
+                  }
+                >
+                  {ready ? (broken ? "✗" : "✓") : live ? "◌" : "·"}{" "}
+                  {env.replace(" ", " / ")}
+                </span>
+              );
+            })}
+          </div>
+        ) : (
+          <small>
+            {skipped
+              ? t.skipped
+              : i === 2
+                ? "ESLint + Prettier"
+                : i === 6
+                  ? "Playwright + axe"
+                  : command}
+          </small>
+        )}
+        {[0, 5, 6].includes(i) && (
+          <div className="link">
+            <ChevronRight size={17} />
+          </div>
+        )}
+      </button>
+    );
+  }
   const selected = runs[Number(modal.split("#")[1])];
   return (
     <>
@@ -396,7 +545,7 @@ export default function App() {
               className="reset outlineBtn"
               onClick={() => {
                 reset();
-                setBug(false);
+                setBug("");
                 branchSet("main");
               }}
             >
@@ -461,46 +610,23 @@ export default function App() {
             </div>
           </div>
           <div className="graph">
-            {stages.map(({ name, icon: Icon, color, command }, i) => {
-              const skipped = done && i === 4 && branch !== "main",
-                bad = (failed || bug) && i === 2,
-                pass = i < active && !bad,
-                live = running && active === i;
-              return (
-                <button
-                  className={
-                    "stage " + (pass ? "pass " : "") + (live ? "live" : "")
-                  }
-                  key={name}
-                  style={{ color }}
-                  onClick={() => open(name)}
-                >
-                  <div className="tile">
-                    <Icon size={33} strokeWidth={1.8} />
-                    {(bad || pass || live || skipped) && (
-                      <span className={bad ? "bad" : ""}>
-                        {live ? (
-                          <LoaderCircle className="animate-spin" />
-                        ) : bad ? (
-                          <X />
-                        ) : pass ? (
-                          <Check />
-                        ) : (
-                          "–"
-                        )}
-                      </span>
-                    )}
-                  </div>
-                  <strong>{name}</strong>
-                  <small>{skipped ? t.skipped : command}</small>
-                  {i < 4 && (
-                    <div className="link">
-                      <ChevronRight size={17} />
-                    </div>
-                  )}
-                </button>
-              );
-            })}
+            {node(0)}
+            {node(1)}
+            <div className="fork">
+              <div className="parallel">
+                <div className="parallel-title">
+                  <GitFork size={14} />
+                  {t.parallel}
+                  <span>Node 22 / 24</span>
+                </div>
+                {node(2)}
+                {node(3)}
+                {node(4)}
+              </div>
+            </div>
+            {node(5)}
+            {node(6)}
+            {node(7)}
           </div>
         </section>
         <div className="lower">
@@ -665,17 +791,47 @@ export default function App() {
                 <>
                   <code>{stage.command}</code>
                   <p>{translate(stage.info)}</p>
-                  {stage.name === "Test" && (
+                  {stage.info === "test" && (
+                    <label className="target">
+                      {t.environment}
+                      <select
+                        disabled={running || !!bug}
+                        value={target}
+                        onChange={(e) => setTarget(e.target.value)}
+                      >
+                        {matrix.map((env) => (
+                          <option value={env} key={env}>
+                            {env.replace(" ", " / Node ")}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {(stage.info === "test" || stage.info === "e2e") && (
                     <button
                       className="primary"
-                      disabled={running}
+                      disabled={
+                        running ||
+                        (!!bug &&
+                          (stage.info === "test"
+                            ? bug === "E2E"
+                            : bug !== "E2E"))
+                      }
                       onClick={() => {
-                        setBug(!bug);
+                        setBug(
+                          bug ? "" : stage.info === "test" ? target : "E2E",
+                        );
                         reset();
                         open("");
                       }}
                     >
-                      {bug ? t.fix : t.fail}
+                      {(
+                        stage.info === "test"
+                          ? matrix.includes(bug)
+                          : bug === "E2E"
+                      )
+                        ? t.fix
+                        : t.fail}
                     </button>
                   )}
                 </>
