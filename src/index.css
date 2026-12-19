@@ -1,0 +1,652 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+:root {
+  font-family: "Inter Variable", sans-serif;
+  color: #f4f5f8;
+  background: #0c0e12;
+  --line: #2a2d35;
+  --mint: #62efb5;
+  --mono: "JetBrains Mono Variable", monospace;
+  --muted: #989ead;
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  font-size: 15px;
+}
+button,
+a,
+label,
+.group,
+.logo,
+.bar,
+.badge,
+.timer,
+.react,
+footer span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+button,
+a,
+select {
+  cursor: pointer;
+  transition: 0.18s;
+}
+button:hover,
+a:hover {
+  color: white;
+  filter: brightness(1.15);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.wrap {
+  max-width: 1184px;
+  width: 90%;
+  margin: auto;
+}
+header {
+  background: #101217;
+  border-bottom: 1px solid #252830;
+}
+header .wrap {
+  height: 76px;
+}
+.logo {
+  font-weight: 740;
+  font-size: 22px;
+  letter-spacing: -0.8px;
+  gap: 11px;
+}
+.logo span {
+  background: var(--mint);
+  color: #0d211a;
+  border-radius: 10px;
+  padding: 5px;
+}
+nav {
+  display: flex;
+  gap: 34px;
+  height: 100%;
+  margin-right: 3%;
+}
+nav button,
+.terminal button {
+  color: var(--muted);
+  position: relative;
+  font-size: 14px;
+  font-weight: 520;
+}
+nav .current,
+.green,
+.hint {
+  color: var(--mint);
+}
+.current:after,
+.terminal .on:after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  left: 0;
+  right: 0;
+  background: var(--mint);
+}
+.outlineBtn {
+  border: 1px solid #353842;
+  background: #17191f;
+  border-radius: 10px;
+  justify-content: center;
+}
+.github {
+  font-size: 14px;
+  padding: 9px 15px;
+  font-weight: 570;
+}
+.github svg:last-child {
+  color: var(--muted);
+}
+.intro {
+  margin: 48px 0 32px;
+}
+h1 {
+  font-size: clamp(32px, 3vw, 42px);
+  font-weight: 710;
+  letter-spacing: -1.6px;
+  line-height: 1.2;
+}
+.react {
+  font-size: 13px;
+  color: #73dafe;
+  border: 1px solid #214452;
+  background: #11232d;
+  padding: 4px 10px;
+  border-radius: 8px;
+  gap: 6px;
+  font-weight: 550;
+}
+p {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.intro p {
+  font-size: 16px;
+  margin-top: 10px;
+}
+.primary,
+.reset {
+  height: 48px;
+  font-weight: 650;
+  justify-content: center;
+}
+.primary {
+  background: var(--mint);
+  color: #0c241b;
+  border-radius: 10px;
+  padding: 0 21px;
+  box-shadow: 0 3px 20px #56e7ac0b;
+}
+.primary:hover {
+  color: #061a10;
+}
+.reset {
+  width: 48px;
+  color: #c1c6ce;
+}
+.panel {
+  background: #15181e;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  min-width: 0;
+}
+.bar {
+  height: 64px;
+  border-bottom: 1px solid var(--line);
+  padding: 0 25px;
+  justify-content: space-between;
+}
+.group {
+  gap: 11px;
+}
+.bar b {
+  font-size: 16px;
+  font-weight: 610;
+  letter-spacing: -0.3px;
+}
+.group > svg:not(.green) {
+  color: #b4bac8;
+}
+label,
+.timer,
+.count,
+small,
+.output,
+code,
+pre {
+  font-family: var(--mono);
+}
+label {
+  position: relative;
+  font-size: 13px;
+  background: #22252e;
+  padding: 5px 10px;
+  border-radius: 7px;
+  color: #d6d9e1;
+  margin-left: 6px;
+  gap: 7px;
+}
+select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+label:hover {
+  background: #30343d;
+}
+.timer {
+  color: #a3a9b7;
+  font-size: 14px;
+  border-left: 1px solid #33363e;
+  padding-left: 19px;
+  margin-left: 7px;
+}
+.badge,
+.count {
+  background: #242730;
+  color: #b2b6c3;
+  font-size: 13px;
+  border-radius: 30px;
+  padding: 5px 12px;
+}
+.badge i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.badge.green,
+.lit,
+.cursor,
+.tile span {
+  background: var(--mint);
+}
+.badge.green {
+  color: #10291e;
+}
+.red {
+  color: #fa7b89;
+}
+.graph {
+  background:
+    radial-gradient(#ffffff0e 1px, transparent 1.2px) center/18px 18px,
+    #111419;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 49px 3.5% 44px;
+}
+.stage {
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+  min-width: 0;
+}
+.tile {
+  width: 78px;
+  height: 78px;
+  position: relative;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, currentColor 44%, transparent);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, currentColor 16%, #13161b),
+    color-mix(in srgb, currentColor 7%, #13161b)
+  );
+  box-shadow: 0 4px 32px color-mix(in srgb, currentColor 7%, transparent);
+  transition: 0.2s;
+  margin-bottom: 10px;
+}
+.stage:hover .tile,
+.live .tile {
+  border-color: currentColor;
+  transform: translateY(-3px);
+  box-shadow: 0 0 30px color-mix(in srgb, currentColor 18%, transparent);
+}
+.stage strong {
+  font-size: 17px;
+  letter-spacing: -0.3px;
+  color: #eff1f7;
+  font-weight: 610;
+}
+.stage small {
+  font-size: 12px;
+  color: #9299aa;
+}
+.link {
+  position: absolute;
+  top: 39px;
+  left: calc(50% + 53px);
+  width: calc(100% - 106px);
+  height: 1px;
+  border-top: 2px dashed #424754;
+  color: #696e7d;
+}
+.link svg {
+  position: absolute;
+  right: -4px;
+  top: -9.5px;
+}
+.pass .link {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.tile span {
+  position: absolute;
+  bottom: -6px;
+  right: -6px;
+  border-radius: 50%;
+  padding: 4px;
+  color: #12191a;
+  border: 2px solid #12151b;
+}
+.tile span svg {
+  height: 14px;
+  width: 14px;
+}
+.tile .bad {
+  background: #ff7888;
+}
+.lower {
+  display: grid;
+  grid-template-columns: 1.85fr 1fr;
+  gap: 22px;
+  margin-top: 22px;
+}
+.terminal .bar {
+  height: 59px;
+}
+.terminal .flex {
+  gap: 26px;
+}
+.terminal .group {
+  gap: 18px;
+}
+.terminal .on {
+  color: white;
+}
+.on svg {
+  color: var(--mint);
+}
+.output {
+  height: 250px;
+  background: #0f1116;
+  overflow: auto;
+  line-height: 2.05;
+  padding: 20px 23px;
+  color: #c7cbda;
+  font-size: 13.5px;
+}
+.output > div {
+  white-space: pre;
+  min-width: max-content;
+}
+.output em {
+  display: inline-block;
+  font-style: normal;
+  width: 32px;
+  color: #606677;
+  user-select: none;
+}
+.blue {
+  color: #76baff;
+}
+.cursor {
+  display: inline-block;
+  background: #60eeb3;
+  height: 16px;
+  width: 8px;
+  vertical-align: middle;
+}
+.practice .bar {
+  border: 0;
+  height: 59px;
+}
+.count {
+  font-size: 12px;
+  border-radius: 7px;
+  padding: 4px 10px;
+}
+.lesson {
+  padding: 0 25px 22px;
+}
+.segments {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0 24px;
+}
+.segments i {
+  height: 5px;
+  border-radius: 6px;
+  background: #30343f;
+  flex: 1;
+}
+.segments .lit {
+  background: var(--mint);
+}
+h2 {
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.5px;
+}
+.lesson p {
+  margin-top: 9px;
+  color: #acb2c1;
+}
+.hint {
+  margin-top: 22px;
+  font-size: 14px;
+  font-weight: 540;
+}
+footer {
+  display: flex;
+  justify-content: space-between;
+  color: #808796;
+  font-size: 13px;
+  padding: 23px 2px 32px;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #040609bc;
+  backdrop-filter: blur(4px);
+  z-index: 5;
+}
+.overlay article {
+  width: min(92vw, 560px);
+  max-height: 88vh;
+  overflow: auto;
+  box-shadow: 0 22px 55px #0007;
+}
+.body {
+  padding: 24px;
+}
+.body p {
+  margin: 12px 0 20px;
+}
+.body code {
+  color: var(--mint);
+}
+.body pre {
+  white-space: pre-wrap;
+  font-size: 13px;
+}
+.row {
+  width: 100%;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+  font-size: 14px;
+}
+.row:hover {
+  color: var(--mint);
+}
+@media (max-width: 980px) {
+  .wrap {
+    width: 94%;
+  }
+  nav {
+    gap: 18px;
+    margin: 0;
+  }
+  .intro p {
+    font-size: 14px;
+  }
+  .lower {
+    grid-template-columns: 1.45fr 1fr;
+    gap: 14px;
+  }
+  .bar {
+    padding: 0 16px;
+  }
+  .lesson {
+    padding: 0 16px 18px;
+  }
+  .graph {
+    padding-inline: 1%;
+  }
+  .stage small {
+    font-size: 11px;
+  }
+  .terminal .flex {
+    gap: 15px;
+  }
+  .output {
+    font-size: 12px;
+    padding: 15px;
+  }
+  .intro {
+    margin: 32px 0 24px;
+  }
+}
+@media (max-width: 790px) {
+  .wrap {
+    width: 92%;
+  }
+  header .wrap {
+    height: auto;
+    flex-wrap: wrap;
+    padding-top: 14px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    height: 52px;
+    gap: 0;
+  }
+  nav button {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .intro {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .lower {
+    grid-template-columns: 1fr;
+  }
+  .stage small {
+    display: none;
+  }
+  .stage strong {
+    font-size: 14px;
+  }
+  .tile {
+    height: 56px;
+    width: 56px;
+    border-radius: 15px;
+  }
+  .tile > svg {
+    width: 26px;
+  }
+  .link {
+    top: 28px;
+    left: calc(50% + 35px);
+    width: calc(100% - 70px);
+  }
+  .graph {
+    padding: 32px 0;
+  }
+  .lesson {
+    padding-bottom: 24px;
+  }
+  .timer {
+    display: none;
+  }
+  .output {
+    height: 210px;
+  }
+  .terminal .bar {
+    height: 52px;
+  }
+  .bar b {
+    font-size: 14px;
+  }
+  .intro > div:last-child {
+    width: 100%;
+  }
+  .intro .primary {
+    flex: 1;
+  }
+}
+@media (max-width: 530px) {
+  nav button svg,
+  .group > svg:not(.green) {
+    display: none;
+  }
+  .stage strong {
+    font-size: 11px;
+  }
+  .tile {
+    width: 43px;
+    height: 45px;
+    border-radius: 13px;
+    margin-bottom: 5px;
+  }
+  .tile > svg {
+    width: 22px;
+  }
+  .link {
+    left: calc(50% + 25px);
+    width: calc(100% - 50px);
+    top: 22px;
+  }
+  .link svg {
+    width: 12px;
+  }
+  .stage .tile span {
+    padding: 1px;
+  }
+  .bar {
+    padding: 0 12px;
+    height: 54px;
+  }
+  .group {
+    gap: 4px;
+  }
+  .badge,
+  label {
+    font-size: 11px;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  .terminal button {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .terminal .group {
+    gap: 10px;
+  }
+  .output > div {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .output em {
+    width: 19px;
+  }
+  .output {
+    font-size: 11px;
+    padding: 13px 10px;
+  }
+  .intro h1 {
+    font-size: 27px;
+    letter-spacing: -1px;
+  }
+  .intro .flex {
+    gap: 9px;
+  }
+  .react {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+  footer {
+    font-size: 11px;
+  }
+  .github {
+    padding: 7px 10px;
+  }
+  .logo {
+    font-size: 20px;
+  }
+}
