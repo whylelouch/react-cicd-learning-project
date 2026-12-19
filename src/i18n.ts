@@ -5,7 +5,7 @@ const en = {
     "The runner uses actions/checkout to fetch the selected branch. Then setup-node prepares Node.js 22.",
   install:
     "npm ci installs the exact versions listed in package-lock.json. If the lockfile and package.json disagree, installation fails.",
-  test: "TypeScript checks types, then Vitest tests the deployment rules. A failed test stops the build. Try introducing a test failure here.",
+  test: "Vitest checks the logic, components and coverage before Build. Try failing a test here. In CI, Playwright and axe-core also check the built app before deployment.",
   build:
     "Vite builds the production app in dist. On main, the workflow passes this folder to the next job as a GitHub Pages artifact.",
   deploy:
@@ -98,7 +98,7 @@ const ru: typeof en = {
     "Runner получает код выбранной ветки. В workflow за это отвечает actions/checkout. Затем setup-node подготавливает Node.js 22.",
   install:
     "Устанавливает точные версии зависимостей из package-lock.json. Если он расходится с package.json, установка завершится ошибкой.",
-  test: "Сначала TypeScript проверяет типы, затем Vitest проверяет логику публикации. Ошибка остановит сборку. Для эксперимента включите ошибку тестов.",
+  test: "До сборки Vitest проверяет логику, компоненты и покрытие. Попробуйте включить ошибку тестов. В CI перед публикацией Playwright и axe-core также проверяют собранное приложение.",
   build:
     "Vite собирает оптимизированное приложение в dist. Для main эта папка передаётся следующему заданию как артефакт GitHub Pages.",
   deploy:
