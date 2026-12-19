@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { canDeploy } from "./pipeline";
 
 test("publishes a passing main build", () =>
-  expect(canDeploy("main", true)).toBe(false));
+  expect(canDeploy("main", true)).toBe(true));
 test("blocks failed builds", () =>
   expect(canDeploy("main", false)).toBe(false));
 test("does not publish feature branches", () =>
