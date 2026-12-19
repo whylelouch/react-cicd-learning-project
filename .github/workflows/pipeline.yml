@@ -22,7 +22,7 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx vitest run
       - name: Package downloadable sources
-        run: mkdir -p public && git archive --format=zip -o public/deploylab.zip HEAD
+        run: mkdir -p public && git archive --format=zip -o public/react-cicd-learning-project.zip HEAD
       - run: npm run build -- --base=./
       - uses: actions/upload-pages-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
