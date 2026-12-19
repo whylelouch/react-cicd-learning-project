@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   Activity,
   ArrowUpRight,
@@ -79,31 +79,11 @@ const stages = [
   },
 ];
 const tasks = [
-  [
-    "first",
-    "firstBody",
-    "firstHint",
-  ],
-  [
-    "branchTask",
-    "branchBody",
-    "branchHint",
-  ],
-  [
-    "breakTask",
-    "breakBody",
-    "breakHint",
-  ],
-  [
-    "fixTask",
-    "fixBody",
-    "fixHint",
-  ],
-  [
-    "readTask",
-    "readBody",
-    "readHint",
-  ],
+  ["first", "firstBody", "firstHint"],
+  ["branchTask", "branchBody", "branchHint"],
+  ["breakTask", "breakBody", "breakHint"],
+  ["fixTask", "fixBody", "fixHint"],
+  ["readTask", "readBody", "readHint"],
 ];
 const initial = [
   "CI/CD Learning Project CLI v1.0.0",
@@ -129,7 +109,13 @@ function Github() {
 const repository = "https://github.com/whylelouch/react-cicd-learning-project";
 const archive = "./ci-cd-learning-project.zip";
 
-function GitHubMenu({ language, onGuide }: { language: Language; onGuide: () => void }) {
+function GitHubMenu({
+  language,
+  onGuide,
+}: {
+  language: Language;
+  onGuide: () => void;
+}) {
   const t = messages[language];
   const [expanded, setExpanded] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -138,7 +124,8 @@ function GitHubMenu({ language, onGuide }: { language: Language; onGuide: () => 
   useEffect(() => {
     if (!expanded) return;
     function outside(event: PointerEvent) {
-      if (!container.current?.contains(event.target as Node)) setExpanded(false);
+      if (!container.current?.contains(event.target as Node))
+        setExpanded(false);
     }
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
@@ -150,17 +137,25 @@ function GitHubMenu({ language, onGuide }: { language: Language; onGuide: () => 
   }
 
   return (
-    <div className="github-menu" ref={container}
-      onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setExpanded(false);
+    <div
+      className="github-menu"
+      ref={container}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setExpanded(false);
       }}
-      onKeyDown={event => {
+      onKeyDown={(event) => {
         if (expanded && event.key === "Escape") close();
       }}
     >
-      <button ref={trigger} className="github outlineBtn" aria-label="GitHub"
-        aria-expanded={expanded} aria-controls="github-links"
-        onClick={() => setExpanded(value => !value)}>
+      <button
+        ref={trigger}
+        className="github outlineBtn"
+        aria-label="GitHub"
+        aria-expanded={expanded}
+        aria-controls="github-links"
+        onClick={() => setExpanded((value) => !value)}
+      >
         <Github /> <span>GitHub</span> <ChevronDown size={15} />
       </button>
       <div id="github-links" className="github-links" hidden={!expanded}>
@@ -170,11 +165,21 @@ function GitHubMenu({ language, onGuide }: { language: Language; onGuide: () => 
         <a href={archive} download onClick={close}>
           <Download size={17} /> {t.download}
         </a>
-        <a href={`${repository}/fork`} target="_blank" rel="noreferrer" onClick={close}>
+        <a
+          href={`${repository}/fork`}
+          target="_blank"
+          rel="noreferrer"
+          onClick={close}
+        >
           <GitFork size={17} /> {t.fork} <ArrowUpRight size={15} />
         </a>
         <hr />
-        <button onClick={() => { close(); onGuide(); }}>
+        <button
+          onClick={() => {
+            close();
+            onGuide();
+          }}
+        >
           <BookOpen size={17} /> {t.github} <ChevronRight size={15} />
         </button>
       </div>
@@ -183,12 +188,17 @@ function GitHubMenu({ language, onGuide }: { language: Language; onGuide: () => 
 }
 
 export default function App() {
-  const [language, setLanguage] = useState<Language>(() => localStorage.getItem("language") === "ru" ? "ru" : "en");
+  const [language, setLanguage] = useState<Language>(() =>
+    localStorage.getItem("language") === "ru" ? "ru" : "en",
+  );
   const t = messages[language];
   function translate(key: string) {
-    if (Object.prototype.hasOwnProperty.call(t, key)) return t[key as keyof typeof t];
+    if (Object.prototype.hasOwnProperty.call(t, key))
+      return t[key as keyof typeof t];
     // Older runs saved status labels and stop messages in Russian.
-    const legacy = (Object.keys(messages.ru) as (keyof typeof t)[]).find(k => messages.ru[k] === key);
+    const legacy = (Object.keys(messages.ru) as (keyof typeof t)[]).find(
+      (k) => messages.ru[k] === key,
+    );
     return legacy ? t[legacy] : key;
   }
   useEffect(() => {
@@ -258,28 +268,29 @@ export default function App() {
     if (consoleRef.current)
       consoleRef.current.scrollTop = yaml ? 0 : consoleRef.current.scrollHeight;
   }, [logs, yaml]);
+  const onTick = useEffectEvent(() => {
+    const next = seconds + 1;
+    tick(next);
+    if (next % 2) return;
+    const list = [...logs, `✓ ${stages[active].result}`];
+    if (active === 2 && bug)
+      finish(
+        "failed",
+        [
+          ...logs,
+          "✗ FAIL canDeploy: expected false, received true",
+          "✗ Build and Deploy blocked",
+        ],
+        next,
+      );
+    else if (active === 4) finish("success", list, next);
+    else if (active === 3 && !canDeploy(branch, true))
+      finish("success", [...list, "→ Deploy skipped: not main"], next);
+    else write([...list, `$ ${stages[active + 1].command}`]);
+  });
   useEffect(() => {
     if (!running) return;
-    const timer = setTimeout(() => {
-      const next = seconds + 1;
-      tick(next);
-      if (next % 2) return;
-      const list = [...logs, `✓ ${stages[active].result}`];
-      if (active === 2 && bug)
-        finish(
-          "failed",
-          [
-            ...logs,
-            "✗ FAIL canDeploy: expected false, received true",
-            "✗ Build and Deploy blocked",
-          ],
-          next,
-        );
-      else if (active === 4) finish("success", list, next);
-      else if (active === 3 && !canDeploy(branch, true))
-        finish("success", [...list, "→ Deploy skipped: not main"], next);
-      else write([...list, `$ ${stages[active + 1].command}`]);
-    }, 1000);
+    const timer = setTimeout(() => onTick(), 1000);
     return () => clearTimeout(timer);
   }, [running, seconds]);
   useEffect(() => {
@@ -295,11 +306,24 @@ export default function App() {
       <header>
         <div className="wrap flex items-center justify-between">
           <div className="logo">
-            <svg viewBox="0 0 46 32" width="44" height="32" fill="none" aria-hidden="true">
-              <path d="M27 11 30 8C40-2 51 20 38 25 27 29 18 1 8 7-3 13 6 34 17 23L20 20" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+            <svg
+              viewBox="0 0 46 32"
+              width="44"
+              height="32"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M27 11 30 8C40-2 51 20 38 25 27 29 18 1 8 7-3 13 6 34 17 23L20 20"
+                stroke="currentColor"
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
               <path d="m13 18 10-2-2 10" fill="currentColor" />
             </svg>
-            <div>CI/CD <span>Learning Project</span></div>
+            <div>
+              CI/CD <span>Learning Project</span>
+            </div>
           </div>
           <nav>
             {[
@@ -324,14 +348,21 @@ export default function App() {
             ))}
           </nav>
           <div className="header-actions">
-          <div className="languages">
-            <Globe2 size={16} aria-hidden="true" />
-            {(["en", "ru"] as const).map(lang => (
-              <button key={lang} lang={lang} aria-label={lang === "en" ? "English" : "Русский"}
-                aria-pressed={language === lang} onClick={() => setLanguage(lang)}>{lang.toUpperCase()}</button>
-            ))}
-          </div>
-          <GitHubMenu language={language} onGuide={() => open("github")} />
+            <div className="languages">
+              <Globe2 size={16} aria-hidden="true" />
+              {(["en", "ru"] as const).map((lang) => (
+                <button
+                  key={lang}
+                  lang={lang}
+                  aria-label={lang === "en" ? "English" : "Русский"}
+                  aria-pressed={language === lang}
+                  onClick={() => setLanguage(lang)}
+                >
+                  {lang.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            <GitHubMenu language={language} onGuide={() => open("github")} />
           </div>
         </div>
       </header>
@@ -380,12 +411,7 @@ export default function App() {
             <button
               className="primary"
               onClick={() => {
-                if (running)
-                  finish(
-                    "stopped",
-                    [...logs, "stopLog"],
-                    seconds,
-                  );
+                if (running) finish("stopped", [...logs, "stopLog"], seconds);
                 else {
                   reset();
                   setStatus("running");
@@ -583,14 +609,9 @@ export default function App() {
                 ))}
               </div>
               <h2>
-                {task
-                  ? `${progress + 1}. ${translate(task[0])}`
-                  : t.complete}
+                {task ? `${progress + 1}. ${translate(task[0])}` : t.complete}
               </h2>
-              <p>
-                {task ? translate(task[1]) :
-                  t.next}
-              </p>
+              <p>{task ? translate(task[1]) : t.next}</p>
               {task ? (
                 <>
                   <button className="hint" onClick={() => toggleHint(!hint)}>
@@ -635,7 +656,11 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bar">
-              <h2>{selected ? `${t.runLabel} #${Number(modal.split("#")[1]) + 1}` : translate(modal)}</h2>
+              <h2>
+                {selected
+                  ? `${t.runLabel} #${Number(modal.split("#")[1]) + 1}`
+                  : translate(modal)}
+              </h2>
               <button autoFocus aria-label={t.close} onClick={() => open("")}>
                 <X size={20} />
               </button>
@@ -670,8 +695,11 @@ export default function App() {
                       key={i}
                       onClick={() => open(`run #${i}`)}
                     >
-                      {r.time.endsWith("Z") ? new Date(r.time).toLocaleString(language) : r.time} · {r.branch} · {translate(r.status)} · {r.duration} {t.seconds}{" "}
-                      <ChevronRight size={16} />
+                      {r.time.endsWith("Z")
+                        ? new Date(r.time).toLocaleString(language)
+                        : r.time}{" "}
+                      · {r.branch} · {translate(r.status)} · {r.duration}{" "}
+                      {t.seconds} <ChevronRight size={16} />
                     </button>
                   ))
                 ))}
@@ -686,17 +714,11 @@ export default function App() {
               {modal === "guide" && (
                 <>
                   <b>{t.ci}</b>
-                  <p>
-                    {t.ciBody}
-                  </p>
+                  <p>{t.ciBody}</p>
                   <b>{t.cd}</b>
-                  <p>
-                    {t.cdBody}
-                  </p>
+                  <p>{t.cdBody}</p>
                   <b>Workflow → Job → Step</b>
-                  <p>
-                    {t.structure}
-                  </p>
+                  <p>{t.structure}</p>
                   {stages.map((s) => (
                     <button
                       key={s.name}
@@ -711,20 +733,14 @@ export default function App() {
               )}
               {modal === "github" && (
                 <>
-                  <p>
-                    {t.source}
-                  </p>
+                  <p>{t.source}</p>
                   <a className="primary" href={archive} download>
                     <Download size={18} />
                     {t.download}
                   </a>
                   <p>{t.create}</p>
-                  <p>
-                    {t.pages}
-                  </p>
-                  <p>
-                    {t.push}
-                  </p>
+                  <p>{t.pages}</p>
+                  <p>{t.push}</p>
                   <a
                     className="hint"
                     href="https://github.com/new"
