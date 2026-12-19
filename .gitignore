@@ -5,3 +5,6 @@ coverage/
 .DS_Store
 *.local
 public/ci-cd-learning-project.zip
+
+test-results/
+playwright-report/

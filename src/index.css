@@ -457,7 +457,7 @@ footer {
   backdrop-filter: blur(4px);
   z-index: 5;
 }
-.overlay article {
+.overlay [role="dialog"] {
   width: min(92vw, 560px);
   max-height: 88vh;
   overflow: auto;

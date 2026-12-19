@@ -32,7 +32,7 @@ import {
   Zap,
 } from "lucide-react";
 import workflow from "../.github/workflows/pipeline.yml?raw";
-import { canDeploy } from "./pipeline";
+import { canDeploy, completesTask } from "./pipeline";
 
 import { messages, type Language } from "./i18n";
 
@@ -57,9 +57,9 @@ const stages = [
     name: "Test",
     icon: FlaskConical,
     color: "#f2c362",
-    command: "vitest run",
+    command: "vitest run --coverage",
     info: "test",
-    result: "TypeScript OK • 3 tests passed",
+    result: "TypeScript OK • Tests and coverage passed",
   },
   {
     name: "Build",
@@ -109,7 +109,7 @@ function Github() {
 const repository = "https://github.com/whylelouch/react-cicd-learning-project";
 const archive = "./ci-cd-learning-project.zip";
 
-function GitHubMenu({
+export function GitHubMenu({
   language,
   onGuide,
 }: {
@@ -252,13 +252,7 @@ export default function App() {
         ...runs,
       ].slice(0, 20),
     );
-    if (
-      (result === "success" &&
-        ((branch === "main" && [0, 3].includes(progress)) ||
-          (branch !== "main" && progress === 1))) ||
-      (progress === 2 && result === "failed")
-    )
-      advance();
+    if (completesTask(progress, branch, result)) advance();
   }
   useEffect(() => {
     localStorage.setItem("progress", String(progress));
@@ -649,14 +643,15 @@ export default function App() {
       </main>
       {modal && (
         <div className="overlay" onClick={() => open("")}>
-          <article
+          <div
             className="panel"
             role="dialog"
             aria-modal
+            aria-labelledby="dialog-title"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bar">
-              <h2>
+              <h2 id="dialog-title">
                 {selected
                   ? `${t.runLabel} #${Number(modal.split("#")[1]) + 1}`
                   : translate(modal)}
@@ -755,7 +750,7 @@ export default function App() {
                 <pre>{yaml ? workflow : logs.map(translate).join("\n")}</pre>
               )}
             </div>
-          </article>
+          </div>
         </div>
       )}
     </>

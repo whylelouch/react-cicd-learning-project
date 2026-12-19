@@ -1,0 +1,83 @@
+import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole("button", { name, exact: typeof name === "string" });
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(button(page, "Run pipeline")).toBeVisible();
+});
+
+test("main deploys; history, practice and language survive reload", async ({
+  page,
+}) => {
+  await button(page, "Run pipeline").click();
+  await expect(page.getByRole("combobox")).toBeDisabled();
+  await expect(page.getByText(/Deployment successful/)).toBeVisible({
+    timeout: 18000,
+  });
+  await button(page, "Русский").click();
+  await page.reload();
+  await expect(button(page, "Запустить пайплайн")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "ru");
+  await expect(page.getByText("1 / 5")).toBeVisible();
+  await button(page, "История").click();
+  await button(page, /· main ·/).click();
+  await expect(page.getByRole("dialog")).toContainText("Deployment successful");
+  await page.keyboard.press("Escape");
+  await button(page, "English").click();
+  await expect(button(page, "Run pipeline")).toBeVisible();
+});
+test("stop and retry on feature without deploy", async ({ page }) => {
+  await page.getByRole("combobox").selectOption("feature/demo");
+  await button(page, "Run pipeline").click();
+  await button(page, "Stop").click();
+  await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
+  await button(page, "Run pipeline").click();
+  await expect(page.getByText("Skipped", { exact: true })).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(page.getByText(/Deployment successful/)).toHaveCount(0);
+  await button(page, "History").click();
+  await expect(button(page, /feature\/demo · Passed/)).toBeVisible();
+  await expect(button(page, /feature\/demo · Stopped/)).toBeVisible();
+});
+test("failed test prevents build", async ({ page }) => {
+  await button(page, /^Test /).click();
+  await button(page, "Fail a test").click();
+  await button(page, "Run pipeline").click();
+  await expect(page.getByText(/Build and Deploy blocked/)).toBeVisible({
+    timeout: 12000,
+  });
+  await expect(page.getByText(/Production build created/)).toHaveCount(0);
+});
+async function audit(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(
+    violations.flatMap((v) =>
+      v.nodes.map((n) => [v.id, n.target, n.failureSummary]),
+    ),
+  ).toEqual([]);
+}
+test("axe: simulator, keyboard navigation and GitHub menu", async ({
+  page,
+}) => {
+  await audit(page);
+  const trigger = button(page, "GitHub");
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "View repository" }),
+  ).toBeFocused();
+  await audit(page);
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+});
+test("axe: Russian history dialog", async ({ page }) => {
+  await button(page, "Русский").click();
+  await button(page, "История").click();
+  await expect(page.getByRole("dialog", { name: "История" })).toBeVisible();
+  await audit(page);
+});

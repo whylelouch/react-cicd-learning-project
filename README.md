@@ -15,12 +15,21 @@ npm ci
 npx eslint . --max-warnings 0
 npx prettier . --check
 npx tsc --noEmit
-npx vitest run
+npx vitest run --coverage
 npm run build
+npx playwright install --with-deps --only-shell chromium
+npx playwright test
 npm run dev
 ```
 
 Open the local URL printed by Vite.
+
+## Testing
+
+- `npx vitest run` runs deployment and exercise rules, isolated GitHub menu tests, and React Testing Library integration tests in `src/`. Integration tests advance the simulator clock without real delays.
+- `npx vitest run --coverage` includes all application TypeScript files, even unimported ones. Open `coverage/index.html` for the V8 report. The command fails below **80% statements, functions, or lines** or **75% branches**. Edit `vitest.config.ts` to raise these floors as coverage improves.
+- Install Chromium once using the command above. After every app change, run `npm run build` before `npx playwright test`. Playwright starts a preview of `dist/` on port 4173. It checks pipeline outcomes, reload persistence and keyboard navigation. `npx playwright test -g axe` scans the simulator, open menu and Russian history dialog. Automated scans do not replace manual accessibility testing.
+- In Actions, download `coverage` for the HTML report or `playwright-traces` after a browser failure. Inspect a trace with `npx playwright show-trace path/to/trace.zip`.
 
 ## Code quality
 
@@ -59,7 +68,7 @@ git push -u origin main
 
 ### What the workflow does
 
-The workflow lives in [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml). The `ci` job checks out the code, sets up Node.js 22, installs locked dependencies with `npm ci`, runs ESLint and Prettier, checks TypeScript types, runs Vitest, packages the source code, and builds the site with Vite.
+The workflow lives in [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml). The `ci` job checks out the code, sets up Node.js 22, installs locked dependencies with `npm ci`, runs ESLint and Prettier, checks TypeScript types, runs Vitest with coverage gates, packages the source code, builds the site with Vite, and runs Playwright and axe-core against that build. Failed checks block publication.
 
 For a successful non-pull-request run on `main`, the workflow uploads `dist` as a Pages artifact. The `deploy` job waits for `ci` and publishes that artifact using GitHub's built-in permissions. You do not need a personal access token.
 
