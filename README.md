@@ -8,10 +8,12 @@ English is the default interface language. Use **EN / RU** in the header to swit
 
 ## Run locally
 
-Use Git and Node.js 22.12 or later in the 22.x series. If you downloaded the ZIP, extract it and make sure the hidden `.github` directory is present. In the directory containing `package.json`, run:
+Use Git and Node.js 22.18 or later in the 22.x series. If you downloaded the ZIP, extract it and make sure the hidden `.github` directory is present. In the directory containing `package.json`, run:
 
 ```sh
 npm ci
+npx eslint . --max-warnings 0
+npx prettier . --check
 npx tsc --noEmit
 npx vitest run
 npm run build
@@ -19,6 +21,15 @@ npm run dev
 ```
 
 Open the local URL printed by Vite.
+
+## Code quality
+
+The `ci` job runs two read-only checks after `npm ci` and before type checking. Run the same commands locally from the repository root:
+
+- `npx eslint . --max-warnings 0` checks JavaScript, TypeScript, and React Hooks. Even one warning fails the check. Use `npx eslint . --fix` for automatic fixes, then review any remaining diagnostics.
+- `npx prettier . --check` checks formatting without editing files. Run `npx prettier . --write` to apply the project style, then review `git diff`.
+
+To see the difference, add an unused variable to a component and run ESLint. Remove it, change the indentation of a JSX element, and run Prettier in check mode. Fix the formatting and rerun both checks. On GitHub, a failed check stops the job before the build and prevents deployment.
 
 ## Try the simulator
 
@@ -48,7 +59,7 @@ git push -u origin main
 
 ### What the workflow does
 
-The workflow lives in [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml). The `ci` job checks out the code, sets up Node.js 22, installs locked dependencies with `npm ci`, checks TypeScript types, runs Vitest, packages the source code, and builds the site with Vite.
+The workflow lives in [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml). The `ci` job checks out the code, sets up Node.js 22, installs locked dependencies with `npm ci`, runs ESLint and Prettier, checks TypeScript types, runs Vitest, packages the source code, and builds the site with Vite.
 
 For a successful non-pull-request run on `main`, the workflow uploads `dist` as a Pages artifact. The `deploy` job waits for `ci` and publishes that artifact using GitHub's built-in permissions. You do not need a personal access token.
 
