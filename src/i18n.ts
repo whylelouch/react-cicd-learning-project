@@ -121,6 +121,8 @@ const en = {
   skipped: "Skipped",
   copy: "Copy",
   clear: "Clear terminal",
+  temporaryStorage:
+    "Browser storage is unavailable. New changes will be lost when you reload this tab.",
   complete: "All exercises complete!",
   next: "Now try setting up GitHub Actions in your own repository.",
   close: "Close",
@@ -269,6 +271,8 @@ const ru: typeof en = {
   skipped: "Пропущено",
   copy: "Копировать",
   clear: "Очистить терминал",
+  temporaryStorage:
+    "Хранилище браузера недоступно. После перезагрузки вкладки новые изменения пропадут.",
   complete: "Все задания выполнены!",
   next: "Теперь настройте GitHub Actions в своём репозитории.",
   close: "Закрыть",

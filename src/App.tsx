@@ -33,7 +33,8 @@ import { engine, type Failure, type Simulation } from "./simulator/engine";
 import { belowThreshold } from "./simulator/coverage";
 import { newHistory, integrate, addCommit } from "./simulator/gitHistory";
 import { PullRequest } from "./simulator/PullRequest";
-import { capture, readHistory, type SavedRun } from "./simulator/history";
+import { useSimulatorStorage } from "./simulator/useSimulatorStorage";
+import { capture } from "./simulator/history";
 import { YamlEditor, initialDrafts } from "./simulator/YamlEditor";
 import { RunHistory } from "./simulator/RunHistory";
 import { RunReports } from "./simulator/RunReports";
@@ -163,9 +164,15 @@ function DeployQuestion({
 }
 
 export default function App() {
-  const [language, setLanguage] = useState<Language>(() =>
-    localStorage.getItem("language") === "ru" ? "ru" : "en",
-  );
+  const {
+    language,
+    setLanguage,
+    progress,
+    setProgress,
+    runs,
+    saveRun,
+    temporary,
+  } = useSimulatorStorage(tasks.length);
   const t = messages[language];
   function translate(key: string) {
     if (Object.prototype.hasOwnProperty.call(t, key))
@@ -178,7 +185,6 @@ export default function App() {
   }
   useEffect(() => {
     document.documentElement.lang = language;
-    localStorage.setItem("language", language);
   }, [language]);
   const [branch, branchSet] = useState("main");
   const [git, setGit] = useState(newHistory);
@@ -197,12 +203,6 @@ export default function App() {
     [modal, open] = useState(""),
     [hint, toggleHint] = useState(false),
     [copied, copy] = useState(false);
-  const [progress, setProgress] = useState(() =>
-      Number(localStorage.getItem("progress") || 0),
-    ),
-    [runs, save] = useState<SavedRun[]>(() =>
-      readHistory(localStorage.getItem("runs")),
-    );
   const consoleRef = useRef<HTMLDivElement>(null);
   const running = status === "running",
     failed = status === "failed",
@@ -252,16 +252,10 @@ export default function App() {
     setSimulation(next);
     if (next.status === "running" || next.status === "idle") return;
     const run = capture(next, new Date().toISOString());
-    save((previous) =>
-      [{ ...run, id: (previous[0]?.id ?? 0) + 1 }, ...previous].slice(0, 20),
-    );
+    saveRun(run);
     if (completesTask(progress, next.branch, next.status, next.failure?.job))
       advance();
   }
-  useEffect(() => {
-    localStorage.setItem("progress", String(progress));
-    localStorage.setItem("runs", JSON.stringify(runs));
-  }, [progress, runs]);
   useEffect(() => {
     if (consoleRef.current)
       consoleRef.current.scrollTop = yaml ? 0 : consoleRef.current.scrollHeight;
@@ -346,6 +340,11 @@ export default function App() {
         </div>
       </header>
       <main className="wrap">
+        {temporary && (
+          <p className="mt-4 text-amber-200" role="status">
+            {t.temporaryStorage}
+          </p>
+        )}
         <section className="intro flex justify-between items-center gap-6">
           <div>
             <div className="flex items-center gap-4">

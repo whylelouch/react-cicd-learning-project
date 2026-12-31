@@ -4,7 +4,7 @@ Learn how a React change moves from checkout to deployment. This project pairs a
 
 **Run pipeline** starts a simulation only. It does not push code, contact GitHub, or publish your site. Real checks run on GitHub when you push to `main`, open or update a pull request targeting `main`, or start the workflow manually.
 
-English is the default interface language. Use **EN / RU** in the header to switch between English and Russian. The browser stores your language preference, exercise progress, and the last 20 runs locally.
+English is the default interface language. Use **EN / RU** in the header to switch between English and Russian. The browser stores your language preference, exercise progress, and the last 20 runs locally. Open tabs share these updates. If browser storage is blocked or full, the simulator shows a warning and keeps new changes in the current tab until you reload or close it.
 
 ## Run locally
 

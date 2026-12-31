@@ -669,3 +669,62 @@ test("YAML editor validates drafts and simulates failures separately from the li
   click("Reset draft");
   expect(screen.getByRole("textbox")).toHaveValue(original);
 });
+
+test.each(["oops", "-1", "1.5", "6"])(
+  "invalid progress %s starts at zero",
+  (value) => {
+    localStorage.setItem("progress", value);
+    render(<App />);
+    expect(screen.getByText("0 / 5")).toBeVisible();
+    expect(screen.queryByText("All exercises complete!")).toBeNull();
+  },
+);
+
+test.each(["getItem", "setItem"] as const)(
+  "storage %s errors keep practice and history usable",
+  (method) => {
+    vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+      throw new DOMException(
+        "unavailable",
+        method === "getItem" ? "SecurityError" : "QuotaExceededError",
+      );
+    });
+    render(<App />);
+    run(12);
+    expect(screen.getByText("1 / 5")).toBeVisible();
+    expect(screen.getByText(/Browser storage is unavailable/)).toBeVisible();
+    click("History");
+    expect(button(/main · Passed/)).toBeVisible();
+    click("Close");
+    click("Русский");
+    expect(screen.getByText(/Хранилище браузера недоступно/)).toBeVisible();
+  },
+);
+
+test("a stale tab appends to the latest history without overwriting progress", () => {
+  render(<App />);
+  localStorage.setItem("progress", "4");
+  localStorage.setItem(
+    "runs",
+    JSON.stringify(
+      Array.from({ length: 20 }, (_, i) => ({
+        id: 20 - i,
+        branch: "feature/demo",
+        time: "12:00",
+        duration: 3,
+        status: "stopped",
+        logs: [],
+      })),
+    ),
+  );
+  run(12);
+  expect(localStorage.getItem("progress")).toBe("4");
+  const runs = JSON.parse(localStorage.getItem("runs")!);
+  expect(runs).toHaveLength(20);
+  expect(runs[0].id).toBe(21);
+  expect(runs[1].id).toBe(20);
+  expect(runs[19].id).toBe(2);
+  localStorage.setItem("progress", "0");
+  fireEvent(window, new StorageEvent("storage", { key: "progress" }));
+  expect(screen.getByText("0 / 5")).toBeVisible();
+});

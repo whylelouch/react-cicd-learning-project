@@ -188,7 +188,8 @@ export function RunHistory({ runs, language, translate }: Props) {
     t = messages[language];
   const [branch, setBranch] = useState("");
   const [status, setStatus] = useState("");
-  const [picked, pick] = useState<SavedRun[]>([]);
+  const [ids, pick] = useState<number[]>([]);
+  const picked = runs.filter((run) => ids.includes(run.id));
   const [detail, show] = useState<SavedRun[]>([]);
   if (!runs.length) return <p>{t.empty}</p>;
   if (detail.length) {
@@ -334,8 +335,8 @@ export function RunHistory({ runs, language, translate }: Props) {
                   onChange={() =>
                     pick(
                       checked
-                        ? picked.filter((r) => r !== run)
-                        : [...picked, run],
+                        ? picked.filter((r) => r !== run).map((r) => r.id)
+                        : [...picked.map((r) => r.id), run.id],
                     )
                   }
                 />
