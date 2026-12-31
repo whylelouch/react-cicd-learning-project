@@ -19,9 +19,10 @@ test.each([
   [0, "main", "success", true],
   [0, "feature/demo", "success", false],
   [1, "main", "success", false],
+  [1, "develop", "success", false],
   [1, "feature/demo", "success", true],
   [2, "main", "stopped", false],
-  [2, "main", "failed", true],
+  [2, "main", "failed", false],
   [3, "feature/demo", "success", false],
   [3, "main", "failed", false],
   [3, "main", "success", true],
@@ -33,3 +34,10 @@ test.each([
     expect(completesTask(progress, branch, status)).toBe(expected);
   },
 );
+
+test("only a failed unit job completes the broken test exercise", () => {
+  expect(completesTask(2, "feature/demo", "failed", "unit")).toBe(true);
+  expect(completesTask(2, "main", "failed", "e2e")).toBe(false);
+  expect(completesTask(2, "main", "stopped", "unit")).toBe(false);
+  expect(completesTask(3, "main", "failed", "unit")).toBe(false);
+});

@@ -6,6 +6,7 @@ export default defineConfig({
   use: { baseURL, trace: "retain-on-failure" },
   webServer: {
     command: "npm run preview -- --host 127.0.0.1 --port 4173 --strictPort",
-    url: baseURL,
+    // Probing an unused localhost port can hang before Vite starts.
+    wait: { stdout: /Local:.*127\.0\.0\.1/ },
   },
 });

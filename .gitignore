@@ -8,3 +8,6 @@ public/ci-cd-learning-project.zip
 
 test-results/
 playwright-report/
+.lighthouseci/
+# Chrome Launcher can leave Windows-style profile paths when using Linux Chromium in WSL.
+/*\\lighthouse.??????/

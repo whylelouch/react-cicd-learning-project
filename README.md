@@ -8,47 +8,93 @@ English is the default interface language. Use **EN / RU** in the header to swit
 
 ## Run locally
 
-Use Git and Node.js 22.18 or later in the 22.x series. If you downloaded the ZIP, extract it and make sure the hidden `.github` directory is present. In the directory containing `package.json`, run:
+Use Git and Node.js 22.24.0, pinned in [`.nvmrc`](.nvmrc). If you downloaded the ZIP, extract it with the hidden `.github` directory intact. The simulator reads the workflow from that directory.
+
+From the directory containing `package.json`, run the following commands. Skip the first two if you already use this version of Node.js without nvm.
 
 ```sh
+nvm install
+nvm use
 npm ci
-npx eslint . --max-warnings 0
-npx prettier . --check
-npx tsc --noEmit
-npx vitest run --coverage
-npm run build
-npx playwright install --with-deps --only-shell chromium
-npx playwright test
 npm run dev
 ```
 
 Open the local URL printed by Vite.
 
-## Testing
-
-- `npx vitest run` runs deployment and exercise rules, isolated GitHub menu tests, and React Testing Library integration tests in `src/`. Integration tests advance the simulator clock without real delays.
-- `npx vitest run --coverage` includes all application TypeScript files, even unimported ones. Open `coverage/index.html` for the V8 report. The command fails below **80% statements, functions, or lines** or **75% branches**. Edit `vitest.config.ts` to raise these floors as coverage improves.
-- Install Chromium once using the command above. After every app change, run `npm run build` before `npx playwright test`. Playwright starts a preview of `dist/` on port 4173. It checks pipeline outcomes, reload persistence and keyboard navigation. `npx playwright test -g axe` scans the simulator, open menu and Russian history dialog. Automated scans do not replace manual accessibility testing.
-- In Actions, download `coverage` for the HTML report or `playwright-traces` after a browser failure. Inspect a trace with `npx playwright show-trace path/to/trace.zip`.
-
-## Code quality
-
-The `ci` job runs two read-only checks after `npm ci` and before type checking. Run the same commands locally from the repository root:
-
-- `npx eslint . --max-warnings 0` checks JavaScript, TypeScript, and React Hooks. Even one warning fails the check. Use `npx eslint . --fix` for automatic fixes, then review any remaining diagnostics.
-- `npx prettier . --check` checks formatting without editing files. Run `npx prettier . --write` to apply the project style, then review `git diff`.
-
-To see the difference, add an unused variable to a component and run ESLint. Remove it, change the indentation of a JSX element, and run Prettier in check mode. Fix the formatting and rerun both checks. On GitHub, a failed check stops the job before the build and prevents deployment.
-
 ## Try the simulator
 
-1. Run the pipeline on `main`. Follow the terminal output as each stage completes.
-2. Select `feature/demo` and run it again. This simulates a pull request into `main`. Notice which stage is skipped.
-3. Open **Test**, choose **Fail a test**, and run the pipeline. Which stages are blocked?
-4. Choose **Fix test**, return to `main`, and run the pipeline again.
-5. Open **pipeline.yml**. Find `needs: ci` and the `if` condition on the `deploy` job. Why are both necessary?
+1. Run the pipeline on `main`. Follow the terminal through **Deploy**.
+2. Select `feature/demo` and run again. This simulates a pull request into `main`. Which stage is skipped?
+3. Open **Unit Tests**, pick an environment, choose **Fail a test**, and run the pipeline. Watch the other environments finish. Which jobs are blocked?
+4. Open **Unit Tests**, choose **Fix test**, switch back to `main`, and complete a successful run.
+5. Open **pipeline.yml**. Find `needs: e2e` and the `if` condition under `deploy`. Answer the question in **Practice**. If your choice is incorrect, read the feedback and try again.
 
-Select any stage for an explanation. Use **History** to compare runs and **Guide** to review CI/CD terminology.
+For a separate experiment, trigger a failure in **E2E Tests**. The build stays green and deployment is blocked. This failure does not count toward exercise 3. Fix it before configuring a unit test failure.
+
+Use **History** to compare runs and **Guide** to review CI/CD terminology. **Start over** resets the exercises and run settings while keeping your history.
+
+### Read the dependency graph
+
+Follow the arrows from a prerequisite to the job that needs it. Hover over a stage or focus it with Tab to highlight its direct connections. Open the stage to inspect the live status of its prerequisites and dependents.
+
+- **Build** waits for **Linting**, **TypeCheck** and all four **Unit Tests** environments. A failed environment lets its peers finish and blocks downstream work.
+- **E2E Tests** and **Lighthouse CI** run in parallel after **Build**. Only E2E gates **Deploy**. On a successful pull request, deployment is **Skipped** by the branch condition. An upstream failure marks its dependents **Blocked**. Stopping a run marks unfinished jobs **Cancelled**.
+
+The simulator uses a local [workflow model](src/simulator/workflow.ts). It groups repeated checkout and install steps for teaching and uses simulated durations in seconds. The [engine](src/simulator/engine.ts) and [graph](src/simulator/PipelineGraph.tsx) share the same `needs` relationships. The YAML tab displays the real workflow for comparison. When changing job dependencies, update the model alongside the YAML.
+
+### Explore coverage and artifacts
+
+Open **Coverage** below the graph. The sliders set simulated percentages for all four environments. The markers use the [same thresholds as Vitest](src/simulator/coverage.ts). Set **Branches** to 74% and run the pipeline. The reports are available, but the coverage check blocks Build. Try 75% to pass the threshold. This experiment is separate from the broken unit test exercise. Fix any configured test failure before editing the scores.
+
+Open **Artifacts** to follow the current run. Each completed environment with a report contributes a coverage archive. E2E and Lighthouse receive the same `dist/` build. Compare a successful run on `main` (Pages package), a pull request (no Pages package) and an E2E failure (Playwright traces). The simulator models the first attempt of each run. Real files are available in GitHub Actions.
+
+## Local checks
+
+| Command                 | What it checks                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| `npm run lint`          | ESLint, including React Hooks. Warnings fail the check.                                              |
+| `npm run format:check`  | Prettier formatting without editing files.                                                           |
+| `npm run typecheck`     | TypeScript with `--noEmit`.                                                                          |
+| `npm test`              | One Vitest run covering pipeline rules, components and simulator interactions.                       |
+| `npm run test:coverage` | Vitest with V8 coverage and minimum thresholds.                                                      |
+| `npm run check`         | Lint, formatting, types and tests with coverage, in sequence on your current OS and Node.js version. |
+| `npm run build`         | Vite production build in `dist/`.                                                                    |
+| `npm run test:e2e`      | Playwright and axe-core against the existing build.                                                  |
+| `npm run lighthouse`    | Three Lighthouse runs against the existing build using Chrome or Chromium.                           |
+
+Run `npm test -- src/pipeline.test.ts` to focus on the exercise and deployment rules. Open `coverage/index.html` after a coverage run. [Vitest](vitest.config.ts) requires at least **80%** for statements, functions and lines, and **75%** for branches.
+
+### Check the production build
+
+Install Chromium once with `npx playwright install --with-deps --only-shell chromium`. To run all local checks, including the browser tests, use the following sequence after each change.
+
+```sh
+npm run check
+npm run build -- --base=./
+npm run test:e2e
+```
+
+Playwright starts a preview of `dist/` on port 4173. It checks pipeline outcomes, saved progress, keyboard navigation and accessibility. Run `npm run test:e2e -- -g axe` for the accessibility scenarios alone. Use `npm run preview` to inspect the build manually.
+
+Run `npm run lighthouse` after building to measure performance and accessibility. The script uses npx to fetch the pinned Lighthouse CI CLI on first use. If Chrome is installed in a nonstandard location, set `CHROME_PATH` to its executable. Open the HTML reports in `.lighthouseci/`. The [initial targets](.lighthouserc.json) are 90 for performance and 100 for accessibility. Low scores produce warnings while we collect a baseline.
+
+## How GitHub Actions runs the project
+
+[React CI/CD](.github/workflows/pipeline.yml) runs on pushes to `main`, pull requests targeting `main` and manual runs (`workflow_dispatch`). Jobs that need project dependencies call the [setup action](.github/actions/setup/action.yml) to select Node.js, cache npm downloads and run `npm ci`. The default is Node.js 22.
+
+1. **Linting**, **TypeCheck** and **Unit Tests** run in parallel. Linting checks workflow files with actionlint before running ESLint and Prettier. The unit test matrix covers Ubuntu and Windows with Node.js 22 and 24. With `fail-fast: false`, one failure lets the other matrix jobs finish.
+2. **Build** waits for all checks with `needs: [lint, typecheck, unit]`. It packages the source ZIP, builds the site once and uploads `dist/` as `dist-<run_attempt>`.
+3. **E2E Tests** and **Lighthouse CI** download the same build by ID and run in parallel. E2E runs Playwright and axe-core. When these pass on `main` outside a pull request, E2E uploads the tested files as a Pages artifact. Lighthouse reports are available in `lighthouse-<run_attempt>` for seven days.
+4. **Deploy** waits for E2E and publishes the Pages artifact. Only pushes to `main` and manual runs on `main` can deploy. The job uses GitHub's built-in permissions.
+
+Open the workflow run's **Summary** to compare coverage across environments. Each matrix job publishes a table when Vitest produces a coverage summary. Download `coverage-<os>-node-<version>` for the full HTML report, for example `coverage-ubuntu-latest-node-22`. After a browser failure, download `playwright-traces` if available and run `npx playwright show-trace path/to/trace.zip`.
+
+### Workflow checks and dependency updates
+
+- To reproduce the workflow lint step locally with Docker, run `docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -color` from the repository root in a POSIX shell. With actionlint installed, run `actionlint .github/workflows/*.yml`.
+- [Dependabot](.github/dependabot.yml) checks npm dependencies, workflow actions and the local setup action weekly. It groups minor and patch updates per ecosystem and leaves major upgrades separate. Review each PR and its CI results before merging.
+- The [CodeQL workflow](.github/workflows/codeql.yml) analyzes JavaScript/TypeScript and GitHub Actions on PRs into `main`, pushes to `main`, manual runs and Tuesdays at 05:23 UTC. This uses GitHub's advanced setup. If default setup is already enabled in your repository, choose one setup before enabling this workflow. Review findings under **Security → Code scanning**.
+- CodeQL and Lighthouse run independently of the deployment decision. Deploy still waits for E2E.
 
 ## Publish your own copy
 
@@ -66,13 +112,9 @@ git push -u origin main
 
 4. Open **Actions → React CI/CD** and select the latest run. After deployment, the `deploy` job shows your site URL.
 
-### What the workflow does
+### Source download
 
-The workflow lives in [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml). The `ci` job checks out the code, sets up Node.js 22, installs locked dependencies with `npm ci`, runs ESLint and Prettier, checks TypeScript types, runs Vitest with coverage gates, packages the source code, builds the site with Vite, and runs Playwright and axe-core against that build. Failed checks block publication.
-
-For a successful non-pull-request run on `main`, the workflow uploads `dist` as a Pages artifact. The `deploy` job waits for `ci` and publishes that artifact using GitHub's built-in permissions. You do not need a personal access token.
-
-The **GitHub** menu lets you view or fork the repository, download the source code as a ZIP, or open the setup guide. CI generates it from the current commit. To make the download available locally after committing your changes, run:
+The **GitHub** menu lets you view or fork the repository, download the source code as a ZIP, or open the setup guide. The Build job generates the ZIP from the current commit. To include it in a local build, run these commands before building. The archive reflects `HEAD` and excludes uncommitted changes.
 
 ```sh
 mkdir -p public
@@ -84,7 +126,7 @@ git archive --format=zip -o public/ci-cd-learning-project.zip HEAD
 ## Experiment with a failing pull request
 
 1. Run `git switch -c feature/broken-test`.
-2. In the first test in `src/pipeline.test.ts`, change the expected value from `true` to `false`. Run `npx vitest run` and compare the expected and received values.
+2. In the first test in `src/pipeline.test.ts`, change the expected value from `true` to `false`. Run `npm test -- src/pipeline.test.ts` and compare the expected and received values.
 3. Commit and push the change:
 
    ```sh
@@ -93,7 +135,7 @@ git archive --format=zip -o public/ci-cd-learning-project.zip HEAD
    git push -u origin feature/broken-test
    ```
 
-4. Open a pull request into `main`. Opening the pull request triggers CI; pushing to the feature branch alone does not. Inspect the failed step under **Checks**. What happened to the build and deployment?
+4. Open a pull request into `main`. Opening the pull request triggers CI. A push to a feature branch without an open pull request does not trigger this workflow. Inspect the failed step under **Checks**. What happened to the build and deployment?
 5. Restore the original expectation, change the page title in `index.html`, then push the fix:
 
    ```sh
@@ -106,7 +148,8 @@ git archive --format=zip -o public/ci-cd-learning-project.zip HEAD
 
 ## Next steps
 
-- Require the `ci` status check in your branch protection rules. A workflow alone does not prevent merging a failing pull request.
-- Add a test for a `develop` branch and repeat the pull request exercise.
+- To protect `main`, require a pull request and select the eight checks from a recent successful run in **Settings → Rules → Rulesets**. Select **Linting**, **TypeCheck**, all four **Unit Tests** combinations, **Build** and **E2E Tests**. Leave **Deploy** out because pull requests skip it.
+- If a check stays at **Expected**, compare its name with the actual job name, including leading spaces and punctuation. Check the expected source (GitHub Actions). With strict checks enabled, update the PR branch when `main` changes.
+- Compare the four matrix reports after a failing test. Which jobs still finished?
 - Try **Actions → React CI/CD → Run workflow**. Only `main` can deploy.
 - If deployment fails, check the Pages source, Actions permissions, and protection rules for the `github-pages` environment.

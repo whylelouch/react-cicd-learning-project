@@ -1,0 +1,417 @@
+.pipeline-event {
+  font-size: 13px;
+  color: #acb6c8;
+}
+.pipeline-panel label:focus-within {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+.graph-surface {
+  background:
+    radial-gradient(#ffffff10 1px, transparent 1.2px) center/18px 18px,
+    #111419;
+}
+.pipeline-graph {
+  display: flex;
+  gap: clamp(36px, 3.6vw, 52px);
+  align-items: center;
+  position: relative;
+  padding: 28px 2.4%;
+}
+.graph-edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+  color: #6a788e;
+}
+.graph-edges [data-state="success"] {
+  color: #48b78f;
+}
+.graph-edges [data-state="running"] {
+  color: var(--mint);
+}
+.graph-edges [data-state="running"] path:first-child {
+  stroke-dasharray: 6 6;
+  animation: flow 0.65s linear infinite;
+}
+.graph-edges
+  :is([data-state="blocked"], [data-state="cancelled"], [data-state="skipped"])
+  path:first-child {
+  stroke-dasharray: 3 6;
+}
+.graph-edges [data-state="blocked"] {
+  color: #b17b62;
+}
+.graph-edges .direct-edge {
+  stroke-width: 2.5;
+  filter: brightness(1.45);
+}
+.graph-edges:has(.direct-edge) g:not(.direct-edge) {
+  opacity: 0.45;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+.job-level {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  position: relative;
+  gap: 14px;
+}
+.job-level:not(.parallel-level) {
+  padding-top: 58px;
+}
+.parallel-level {
+  flex-grow: 1.55;
+}
+.parallel-level:has([data-job="unit"]) {
+  flex-grow: 2;
+}
+.graph-job {
+  transition:
+    filter 0.18s,
+    border-color 0.18s;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 14px;
+}
+.job-icon {
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  width: 66px;
+  height: 66px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, currentColor 16%, #13161b),
+    color-mix(in srgb, currentColor 6%, #13161b)
+  );
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+.job-level:not(.parallel-level) .job-icon > svg {
+  width: 30px;
+  height: 30px;
+}
+.graph-job:is(:hover, :focus-visible, [data-state="running"]) .job-icon {
+  border-color: currentColor;
+  box-shadow: 0 0 22px color-mix(in srgb, currentColor 16%, transparent);
+}
+.job-label {
+  display: grid;
+  gap: 4px;
+}
+.job-label strong {
+  font-size: 16px;
+  font-weight: 620;
+  letter-spacing: -0.3px;
+}
+.job-label small {
+  color: var(--status, #a7b2c5);
+  font:
+    12px/1.5 "Inter Variable",
+    sans-serif;
+}
+.job-label strong,
+.job-label small {
+  white-space: nowrap;
+}
+.graph-job[data-state="failureSet"] small {
+  white-space: normal;
+}
+.parallel-level .graph-job {
+  background: #1b2029;
+  padding: 11px;
+  border: 1px solid #343d4c;
+  text-align: left;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+}
+.parallel-level .job-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.parallel-level .job-icon > svg {
+  width: 20px;
+  height: 20px;
+}
+.parallel-level .job-label {
+  gap: 2px;
+}
+.parallel-level strong {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.parallel-level .graph-job:is(:hover, :focus-visible) {
+  border-color: #8795ac;
+}
+.parallel-level .graph-job[data-state="running"] {
+  border-color: var(--mint);
+}
+.parallel-level .graph-job[data-state="failed"] {
+  border-color: #f87d8c;
+}
+.graph-job[data-state="success"],
+.matrix [data-state="success"],
+.job-relations [data-state="success"] {
+  --status: var(--mint);
+}
+.graph-job:is([data-state="failed"], [data-state="failureSet"]),
+.matrix [data-state="failed"],
+.job-relations [data-state="failed"] {
+  --status: #ff8897;
+}
+.graph-job[data-state="blocked"],
+.job-relations [data-state="blocked"] {
+  --status: #f3b77f;
+}
+.graph-job[data-state="running"],
+.matrix [data-state="running"],
+.job-relations [data-state="running"] {
+  --status: #8bcbff;
+}
+.job-indicator {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: -6px;
+  bottom: -5px;
+  border: 2px solid #111419;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  color: #10151d;
+  background: var(--status, #b6c1d3);
+}
+.parallel-level .job-indicator {
+  width: 19px;
+  height: 19px;
+}
+.parallel-level .job-indicator svg {
+  width: 11px;
+  height: 11px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-state="running"] > .job-icon .job-indicator svg,
+  .matrix [data-state="running"] svg {
+    animation: spin 0.85s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-edges [data-state="running"] path:first-child {
+    animation: none;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.matrix {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  color: #bfcbdb;
+}
+.matrix > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--status, #bfcbdb);
+  border-radius: 5px;
+  background: #10141b;
+  padding: 5px 0;
+  white-space: nowrap;
+  font: 11px var(--mono);
+}
+.graph-reason:not(:empty) {
+  font-size: 13px;
+  color: #c1cbdb;
+  background: #161b23;
+  padding: 11px 24px;
+  border-top: 1px solid var(--line);
+}
+.graph-reason[data-state="failed"] {
+  color: #ff9eaa;
+}
+.job-relations {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.job-relations dt {
+  color: #b5c1d4;
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+.job-relations dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.job-relations span {
+  padding: 5px 9px;
+  background: #222832;
+  font-size: 12px;
+  border-radius: 6px;
+  color: var(--status, #d4ddea);
+}
+@media (min-width: 901px) and (max-width: 1220px) {
+  .pipeline-graph {
+    gap: 30px;
+    padding: 24px 1.5%;
+  }
+  .job-label small {
+    font-size: 11px;
+  }
+  .job-label strong {
+    font-size: 14px;
+  }
+  .parallel-level {
+    flex-grow: 1.85;
+  }
+  .parallel-level:has([data-job="unit"]) {
+    flex-grow: 2.45;
+  }
+  .parallel-level .graph-job {
+    padding: 8px;
+    gap: 7px;
+  }
+  .parallel-level .job-icon {
+    width: 30px;
+    height: 30px;
+  }
+  .parallel-level strong {
+    font-size: 13px;
+  }
+  .matrix > span {
+    font-size: 10px;
+    gap: 2px;
+  }
+}
+@media (max-width: 900px) {
+  .pipeline-graph {
+    flex-direction: column;
+    gap: 30px;
+    padding: 20px 12px;
+  }
+  .pipeline-graph .job-level {
+    flex: auto;
+    padding: 0;
+    flex-direction: row;
+    gap: 8px;
+  }
+  .job-level:not(.parallel-level) .graph-job {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    width: 200px;
+    background: #1b2029;
+    text-align: left;
+    border: 1px solid #343d4c;
+    padding: 8px 12px;
+  }
+  .job-level:not(.parallel-level) .job-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .job-level:not(.parallel-level) .job-icon > svg {
+    width: 20px;
+    height: 20px;
+  }
+  .job-label {
+    gap: 1px;
+  }
+  .job-label strong {
+    font-size: 14px;
+  }
+  .parallel-level {
+    width: min(100%, 440px);
+    align-items: center;
+  }
+  .parallel-level:has([data-job="unit"]) {
+    width: min(100%, 680px);
+  }
+  .parallel-level .graph-job {
+    flex: 1;
+    padding: 9px 5px;
+    display: flex;
+    text-align: center;
+    gap: 7px;
+  }
+  .job-indicator {
+    width: 19px;
+    height: 19px;
+  }
+  .matrix {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .matrix > span {
+    padding: 2px;
+    gap: 3px;
+    font-size: 10px;
+  }
+  .graph-reason:not(:empty) {
+    padding: 10px 14px;
+  }
+}
+@media (max-width: 530px) {
+  .pipeline-event,
+  .pipeline-panel .bar b {
+    display: none;
+  }
+  .pipeline-panel label {
+    margin-left: 0;
+  }
+  .pipeline-graph {
+    padding: 14px 6px;
+  }
+  .pipeline-graph .job-level {
+    gap: 5px;
+  }
+  .job-label small {
+    font-size: 11px;
+  }
+  .parallel-level .graph-job {
+    border-radius: 11px;
+  }
+  .parallel-level:has([data-job="unit"]) .job-label strong {
+    font-size: 12px;
+  }
+  .parallel-level:has([data-job="unit"]) .graph-job[data-state="idle"] small {
+    display: none;
+  }
+  .parallel-level:has([data-job="unit"]) .job-duration {
+    display: none;
+  }
+  .parallel-level:has([data-job="unit"]) .job-label small {
+    white-space: normal;
+  }
+  .matrix > span {
+    letter-spacing: -0.4px;
+  }
+  .matrix svg {
+    width: 10px;
+  }
+}
