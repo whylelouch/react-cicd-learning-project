@@ -1,0 +1,115 @@
+.pr-lab {
+  border-top: 1px solid var(--line);
+  padding: 18px 24px;
+  font-size: 13px;
+  background: #11161e;
+  color: #b7c1d3;
+  overflow-wrap: anywhere;
+}
+.pr-lab :is(h2, h3, strong, li, li span),
+.pr-row,
+.pr-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pr-lab :is(h2, h3, strong) {
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+.pr-lab h2,
+.pr-lab h3 {
+  color: #eef2fa;
+  font-size: 14px;
+}
+.pr-lab svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.pr-lab h2 code {
+  color: #92c4ff;
+  font-size: 12px;
+}
+.pr-lab p {
+  margin-top: 5px;
+  color: #acb7ca;
+}
+.pr-row,
+.pr-lab li {
+  justify-content: space-between;
+}
+.pr-row,
+.pr-actions {
+  flex-wrap: wrap;
+}
+.pr-columns {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 32px;
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.pr-lab ul {
+  margin: 10px 0;
+}
+.pr-lab li {
+  padding: 5px 0;
+}
+.pr-lab li span {
+  flex-shrink: 0;
+}
+.pr-lab code {
+  font: 12px var(--mono);
+}
+.pr-pass {
+  color: var(--mint);
+}
+.pr-fail {
+  color: #ff8897;
+}
+.pr-wait {
+  color: #ffc173;
+}
+.pr-lab button {
+  min-height: 36px;
+  text-align: left;
+}
+.pr-lab .primary {
+  height: auto;
+  padding: 10px 18px;
+}
+.pr-lab .outlineBtn {
+  padding: 7px 12px;
+  color: #edf1f9;
+}
+.pr-actions {
+  margin-top: 10px;
+}
+.pr-rule {
+  margin: 13px 0;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.pr-rule button {
+  color: #92c4ff;
+}
+@media (max-width: 850px) {
+  .pr-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .pr-lab {
+    padding: 14px;
+  }
+}
+@media (max-width: 480px) {
+  .pr-lab li {
+    align-items: start;
+    flex-direction: column;
+    gap: 4px;
+    border-bottom: 1px solid var(--line);
+    padding: 8px 0;
+  }
+}

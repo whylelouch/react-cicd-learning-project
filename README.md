@@ -33,6 +33,18 @@ For a separate experiment, trigger a failure in **E2E Tests**. The build stays g
 
 Use **History** to compare runs and **Guide** to review CI/CD terminology. **Start over** resets the exercises and run settings while keeping your history.
 
+### Try a pull request against protected main
+
+Select **Create pull request** below the graph to start checks on `feature/demo`. Selecting the feature branch manually also opens the panel, with checks waiting for a run. These rules are simulated locally. The exercise never changes your GitHub repository.
+
+1. Watch Linting, TypeCheck, four Unit Tests environments, Build and E2E Tests. Deploy is skipped on the PR. Lighthouse and CodeQL are advisory.
+2. Select **Fail a unit test and rerun**. Find the failed environment and the two blocked jobs. **Fix test and rerun** starts fresh checks.
+3. Add a review comment. Even with eight passing checks, you must resolve the conversation. The exercise requires no approvals.
+4. Simulate a change on `main`. Update the branch to rerun checks against the new base.
+5. Select **Merge pull request**. The simulator starts a separate run on `main` that can deploy. Use **History** to compare the two runs.
+
+Switching back to `main` manually leaves the exercise without merging. **Reset run** also clears the practice PR.
+
 ### Read the dependency graph
 
 Follow the arrows from a prerequisite to the job that needs it. Hover over a stage or focus it with Tab to highlight its direct connections. Open the stage to inspect the live status of its prerequisites and dependents.
