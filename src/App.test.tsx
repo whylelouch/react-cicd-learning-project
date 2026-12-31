@@ -526,3 +526,35 @@ test("preview links, conflicts, fresh checks and squash history", () => {
   expect(button(/C6 · main · Squash feature/)).toBeVisible();
   expect(screen.queryByText(/Preview ·/)).toBeNull();
 });
+
+test("Timeline shares live progress with the graph and explains a blocked stage", () => {
+  render(<App />);
+  click(/^Unit Tests ·/);
+  click("Fail a test");
+  run(5);
+  click("Timeline");
+  click("Critical path");
+  click(/^Unit Tests · Windows \/ Node 24 · Running/);
+  expect(screen.getByText("Start")).toHaveTextContent("Start 4 s");
+  tick(1);
+  expect(screen.getByText("End")).toHaveTextContent("End 6 s");
+  click(/^Build · Blocked/);
+  expect(screen.getByText("Blocked by · Unit Tests")).toBeVisible();
+  click("Job details");
+  expect(screen.getByRole("dialog")).toHaveTextContent("Build");
+  click("Close");
+  click("Dependencies");
+  expect(button("Build · Blocked")).toBeVisible();
+});
+
+test("Timeline shows skipped deployments and resets to a main preview", () => {
+  render(<App />);
+  select("feature/demo");
+  click("Timeline");
+  click(/^Deploy ·/);
+  expect(screen.getByText("Deploy only runs on main.")).toBeVisible();
+  run(10);
+  expect(button(/^Deploy · Skipped/)).toBeVisible();
+  click("Reset run");
+  expect(screen.getByText(/Planned · 10 s/)).toBeVisible();
+});

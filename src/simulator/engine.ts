@@ -27,6 +27,7 @@ export type JobStatus =
 export type JobState = {
   status: JobStatus;
   elapsed: number;
+  startedAt?: number;
   blockedBy?: JobId;
 };
 
@@ -69,7 +70,7 @@ function startJob(job: Job, run: Simulation) {
     logs.push(`→ ${job.name} skipped: not main`);
     return;
   }
-  states[job.id] = { status: "running", elapsed: 0 };
+  states[job.id] = { status: "running", elapsed: 0, startedAt: run.seconds };
   if (job.needs.includes("build"))
     logs.push(`→ Download build artifact: dist/ → ${job.name}`);
   logs.push(`$ ${job.command}`);
@@ -80,7 +81,7 @@ function startJob(job: Job, run: Simulation) {
 function advanceJob(job: Job, run: Simulation) {
   const { states, logs, failure } = run;
   const elapsed = states[job.id].elapsed + 1;
-  states[job.id] = { status: "running", elapsed };
+  states[job.id] = { ...states[job.id], elapsed };
   if (job.id === "unit") {
     for (const env of matrix) {
       if (elapsed !== env.duration) continue;

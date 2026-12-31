@@ -35,7 +35,8 @@ import { newHistory, integrate, addCommit } from "./simulator/gitHistory";
 import { PullRequest } from "./simulator/PullRequest";
 import { RunReports } from "./simulator/RunReports";
 import { jobs, matrix } from "./simulator/workflow";
-import { PipelineGraph, JobRelations } from "./simulator/PipelineGraph";
+import { PipelineView } from "./simulator/Timeline";
+import { JobRelations } from "./simulator/PipelineGraph";
 
 import { messages, type Language } from "./i18n";
 
@@ -450,7 +451,7 @@ export default function App() {
               </span>
             </div>
           </div>
-          <PipelineGraph
+          <PipelineView
             language={language}
             run={simulation}
             failure={failure}
