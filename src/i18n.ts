@@ -1,20 +1,59 @@
 export type Language = "en" | "ru";
 
 const en = {
-  parallel: "Parallel checks",
+  fixUnitFirst:
+    "Fix the configured failure in Unit Tests before changing the scores.",
+  fixE2eFirst:
+    "Fix the configured failure in E2E Tests before changing the scores.",
+  coverage: "Coverage",
+  artifacts: "Artifacts",
+  sample: "Simulated coverage · same values for all environments",
+  adjustCoverage:
+    "Adjust a score and run the pipeline. Missing any minimum blocks Build.",
+  restoreScores: "Restore scores",
+  lowCoverage:
+    "Coverage below minimum. Adjust the scores in Coverage to unblock Build.",
+  minimum: "Minimum",
+  statements: "Statements",
+  branches: "Branches",
+  functions: "Functions",
+  lines: "Lines",
+  artifactHint: "Simulated files · each run starts with an empty archive",
+  days: "days",
+  awaitingBuild: "Build creates dist/ after the checks pass.",
+  noBuild: "No build artifact was created.",
+  noPages: "Pull requests do not create a Pages artifact.",
+  saved: "Saved",
+  pending: "Pending",
+  received: "Received",
+  published: "Published",
+
+  dependencies: "Job dependencies",
+  needs: "Needs",
+  requiredBy: "Required by",
+  advisory: "Advisory",
+  blocked: "Blocked",
+  cancelled: "Cancelled",
+  cancelledRun: "Run stopped. Completed jobs kept their results.",
+  unitBlocked: "Unit Tests failed. Build and its dependent jobs are blocked.",
+  e2eBlocked:
+    "E2E Tests failed. Deploy is blocked. The build remains available.",
+  prSkipped: "Pull requests into main run checks only. Deploy was skipped.",
+  lighthouse:
+    "Lighthouse checks the same build as E2E for performance and accessibility. Deploy does not wait for this report.",
   environment: "Environment",
   failureSet: "Failure configured",
-  lint: "ESLint checks code and React Hooks. Prettier checks formatting. This job runs alongside TypeCheck and Unit Tests.",
-  types:
+  lint: "In CI, actionlint checks the workflow files, ESLint checks code and React Hooks, and Prettier checks formatting. This job runs alongside TypeCheck and Unit Tests.",
+  typecheck:
     "TypeScript checks types without emitting files. Build waits for this job and all other checks.",
   e2e: "Playwright opens the downloaded build in Chromium. Browser scenarios and axe-core accessibility checks must pass before Deploy. Try failing a browser test: Build stays green.",
   checkout:
     "Each check gets its own runner. It checks out the code and prepares Node.js 22 or 24.",
   install:
     "npm ci installs the exact versions listed in package-lock.json. If the lockfile and package.json disagree, installation fails.",
-  test: "Lint, TypeScript and Vitest run in parallel. Vitest runs on Ubuntu and Windows with Node.js 22 and 24. With fail-fast: false, other environments finish even if one fails.",
+  unit: "Lint, TypeScript and Vitest run in parallel. Vitest runs on Ubuntu and Windows with Node.js 22 and 24. With fail-fast: false, other environments finish even if one fails.",
   build:
-    "After all checks pass, Vite builds dist once. Playwright and axe-core check that same artifact before publication.",
+    "Vite builds dist once. Playwright and axe-core check that build before publication. In GitHub Actions, Lighthouse measures the same build in parallel with E2E. Its scores are advisory.",
   deploy:
     "The deploy job waits for E2E tests via needs. Only main can publish to Pages, and pull requests never deploy.",
   first: "Your first run",
@@ -31,16 +70,24 @@ const en = {
   breakBody:
     "Open Unit Tests, introduce a failure, and run the pipeline. Which stages get blocked?",
   breakHint:
-    "Click the flask and select Fail a test. A failed check prevents deployment.",
+    "Select Fail a test in Unit Tests. If you enabled an E2E failure, fix it first.",
   fixTask: "Fix the build",
   fixBody: "Fix the failing test and deploy successfully from main.",
   fixHint:
     "Open Unit Tests, click Fix test, and switch back to main before running the pipeline.",
   readTask: "Explore the workflow",
   readBody:
-    "Open the pipeline.yml tab and find the condition that controls when the deploy job runs.",
+    "Open pipeline.yml and use the deploy job’s condition to answer the question.",
   readHint:
     "Look for the if clause after needs: e2e. It checks the event and branch name.",
+  deployQuestion: "E2E passed. Which run can publish to GitHub Pages?",
+  pullRequest: "Pull request into main",
+  manualMain: "Manual run on main",
+  manualFeature: "Manual run on feature/demo",
+  prFeedback:
+    "The deploy condition excludes pull requests, even when they target main.",
+  branchFeedback:
+    "Manual runs also need to use the main branch. Check github.ref.",
   initialized: "Project react-app initialized",
   ready: "Pipeline ready.",
   start: "Click “Run pipeline” to begin.",
@@ -101,20 +148,58 @@ const en = {
 };
 
 const ru: typeof en = {
-  parallel: "Параллельно",
+  fixUnitFirst:
+    "Сначала отключите ошибку в Unit Tests, чтобы изменить покрытие.",
+  fixE2eFirst: "Сначала отключите ошибку в E2E Tests, чтобы изменить покрытие.",
+  coverage: "Покрытие",
+  artifacts: "Артефакты",
+  sample: "Учебные значения · одинаковые для всех окружений",
+  adjustCoverage:
+    "Измените процент и запустите пайплайн. Сборка блокируется, если хотя бы один показатель ниже порога.",
+  restoreScores: "Вернуть значения",
+  lowCoverage:
+    "Покрытие ниже порога. Измените значения в разделе «Покрытие», чтобы разблокировать сборку.",
+  minimum: "Минимум",
+  statements: "Инструкции",
+  branches: "Ветви",
+  functions: "Функции",
+  lines: "Строки",
+  artifactHint: "Симуляция файлов · у каждого запуска свой архив",
+  days: "дн.",
+  awaitingBuild: "После успешных проверок Build создаст dist/.",
+  noBuild: "Артефакт сборки не создан.",
+  noPages: "Для pull request артефакт Pages не создаётся.",
+  saved: "Сохранён",
+  pending: "Ожидание",
+  received: "Получен",
+  published: "Опубликован",
+
+  dependencies: "Зависимости этапов",
+  needs: "Зависит от",
+  requiredBy: "Нужен для",
+  advisory: "Для справки",
+  blocked: "Заблокирован",
+  cancelled: "Отменено",
+  cancelledRun: "Запуск остановлен. Результаты завершённых этапов сохранены.",
+  unitBlocked: "Ошибка в Unit Tests. Сборка и зависимые этапы заблокированы.",
+  e2eBlocked: "Ошибка в E2E Tests. Деплой заблокирован, сборка доступна.",
+  prSkipped:
+    "Для pull request в main выполняются только проверки. Деплой пропущен.",
+  lighthouse:
+    "Lighthouse оценивает производительность и доступность той же сборки, которую проверяет E2E. Деплой не ждёт этот отчёт.",
   environment: "Окружение",
   failureSet: "Ошибка настроена",
-  lint: "ESLint проверяет код и React Hooks, а Prettier — форматирование. Обе проверки идут в одном задании параллельно с TypeCheck и Unit Tests.",
-  types:
+  lint: "В CI actionlint проверяет файлы workflow, ESLint — код и React Hooks, а Prettier — форматирование. Это задание идёт параллельно с TypeCheck и Unit Tests.",
+  typecheck:
     "TypeScript проверяет типы без генерации файлов. Сборка ждёт эту проверку и остальные задания.",
   e2e: "Playwright запускает скачанную сборку в Chromium. До публикации должны пройти браузерные сценарии и проверки доступности axe-core. Включите ошибку: сборка останется успешной, но Deploy не запустится.",
   checkout:
     "Каждая проверка получает отдельный runner. Он скачивает код и настраивает Node.js 22 или 24.",
   install:
     "Устанавливает точные версии зависимостей из package-lock.json. Если он расходится с package.json, установка завершится ошибкой.",
-  test: "Линтер, TypeScript и Vitest работают параллельно. Vitest запускается на Ubuntu и Windows с Node.js 22 и 24. При fail-fast: false ошибка в одном окружении не отменяет остальные проверки.",
+  unit: "Линтер, TypeScript и Vitest работают параллельно. Vitest запускается на Ubuntu и Windows с Node.js 22 и 24. При fail-fast: false ошибка в одном окружении не отменяет остальные проверки.",
   build:
-    "После успешных проверок Vite один раз собирает приложение в dist. Перед публикацией Playwright и axe-core проверяют этот же артефакт.",
+    "Vite один раз собирает приложение в dist. Перед публикацией Playwright и axe-core проверяют эту сборку. В GitHub Actions параллельно с E2E её оценивает Lighthouse. Баллы не влияют на публикацию.",
   deploy:
     "Благодаря needs задание deploy ждёт успешного завершения E2E-тестов. Публикация на Pages разрешена для main, но не для pull request.",
   first: "Первый запуск",
@@ -131,16 +216,25 @@ const ru: typeof en = {
   breakBody:
     "Откройте этап Unit Tests, включите ошибку и запустите пайплайн. Какие этапы не выполнятся?",
   breakHint:
-    "Нажмите на колбу и выберите «Включить ошибку». Ошибка в CI блокирует публикацию.",
+    "В Unit Tests выберите «Включить ошибку». Если включена ошибка E2E, сначала исправьте её.",
   fixTask: "Исправьте сборку",
   fixBody: "Отключите ошибку в Unit Tests и выполните успешный деплой из main.",
   fixHint:
     "Откройте Unit Tests, исправьте ошибку и вернитесь в main перед запуском.",
   readTask: "Изучите workflow",
   readBody:
-    "Откройте вкладку pipeline.yml и найдите условие запуска задания deploy.",
+    "Откройте pipeline.yml и ответьте на вопрос по условию запуска задания deploy.",
   readHint:
     "Ищите строку if после needs: e2e. Она проверяет событие и имя ветки.",
+  deployQuestion:
+    "E2E прошли. При каком запуске сайт опубликуется на GitHub Pages?",
+  pullRequest: "Pull request в main",
+  manualMain: "Ручной запуск из main",
+  manualFeature: "Ручной запуск из feature/demo",
+  prFeedback:
+    "Условие deploy исключает все pull request, даже если целевая ветка — main.",
+  branchFeedback:
+    "Для ручного запуска тоже нужна ветка main. Проверьте github.ref.",
   initialized: "Проект react-app инициализирован",
   ready: "Пайплайн готов к запуску.",
   start: "Нажмите «Запустить пайплайн», чтобы начать.",

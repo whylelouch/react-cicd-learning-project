@@ -1,12 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   Activity,
-  ScanLine,
-  Braces,
-  MonitorCheck,
   ArrowUpRight,
   BookOpen,
-  Box,
   Check,
   ChevronDown,
   ChevronRight,
@@ -15,17 +11,13 @@ import {
   Copy,
   Download,
   FileCode2,
-  FlaskConical,
   GitBranch,
   GitFork,
   BookMarked,
-  GitPullRequest,
   History,
   Lightbulb,
-  LoaderCircle,
   Play,
   RotateCcw,
-  Rocket,
   SquareTerminal,
   Target,
   Globe2,
@@ -35,77 +27,15 @@ import {
   Zap,
 } from "lucide-react";
 import workflow from "../.github/workflows/pipeline.yml?raw";
-import { canDeploy, completesTask } from "./pipeline";
+import { completesTask } from "./pipeline";
+import { engine, type Failure, type Simulation } from "./simulator/engine";
+import { belowThreshold } from "./simulator/coverage";
+import { RunReports } from "./simulator/RunReports";
+import { jobs, matrix } from "./simulator/workflow";
+import { PipelineGraph, JobRelations } from "./simulator/PipelineGraph";
 
 import { messages, type Language } from "./i18n";
 
-const matrix = ["Ubuntu 22", "Ubuntu 24", "Windows 22", "Windows 24"];
-const stages = [
-  {
-    name: "Checkout",
-    icon: GitPullRequest,
-    color: "#ae91ff",
-    command: "actions/checkout",
-    info: "checkout",
-    result: "Repository checked out",
-  },
-  {
-    name: "Install",
-    icon: Download,
-    color: "#67afff",
-    command: "npm ci",
-    info: "install",
-    result: "Dependencies installed",
-  },
-  {
-    name: "Linting",
-    icon: ScanLine,
-    color: "#6ae1c7",
-    command: "eslint . && prettier . --check",
-    info: "lint",
-    result: "ESLint + Prettier passed",
-  },
-  {
-    name: "TypeCheck",
-    icon: Braces,
-    color: "#78baff",
-    command: "tsc --noEmit",
-    info: "types",
-    result: "TypeScript passed",
-  },
-  {
-    name: "Unit Tests",
-    icon: FlaskConical,
-    color: "#f2c362",
-    command: "vitest run --coverage",
-    info: "test",
-    result: "Tests and coverage passed",
-  },
-  {
-    name: "Build",
-    icon: Box,
-    color: "#f58fa9",
-    command: "npm run build",
-    info: "build",
-    result: "Production build created in dist/",
-  },
-  {
-    name: "E2E Tests",
-    icon: MonitorCheck,
-    color: "#b69bff",
-    command: "npx playwright test",
-    info: "e2e",
-    result: "Playwright + axe-core passed",
-  },
-  {
-    name: "Deploy",
-    icon: Rocket,
-    color: "#5ce7ac",
-    command: "GitHub Pages",
-    info: "deploy",
-    result: "Deployment successful (simulation)",
-  },
-];
 const tasks = [
   ["first", "firstBody", "firstHint"],
   ["branchTask", "branchBody", "branchHint"],
@@ -113,12 +43,7 @@ const tasks = [
   ["fixTask", "fixBody", "fixHint"],
   ["readTask", "readBody", "readHint"],
 ];
-const initial = [
-  "CI/CD Learning Project CLI v1.0.0",
-  "initialized",
-  "ready",
-  "start",
-];
+const initial = ["CI/CD Simulator v2.0", "initialized", "ready", "start"];
 type Run = {
   branch: string;
   time: string;
@@ -215,6 +140,28 @@ export function GitHubMenu({
   );
 }
 
+function DeployQuestion({
+  language,
+  onCorrect,
+}: {
+  language: Language;
+  onCorrect: () => void;
+}) {
+  const t = messages[language];
+  const [feedback, setFeedback] = useState<"prFeedback" | "branchFeedback">();
+  return (
+    <fieldset className="deploy-question">
+      <legend>{t.deployQuestion}</legend>
+      <button onClick={() => setFeedback("prFeedback")}>{t.pullRequest}</button>
+      <button onClick={onCorrect}>{t.manualMain}</button>
+      <button onClick={() => setFeedback("branchFeedback")}>
+        {t.manualFeature}
+      </button>
+      <div role="status">{feedback && t[feedback]}</div>
+    </fieldset>
+  );
+}
+
 export default function App() {
   const [language, setLanguage] = useState<Language>(() =>
     localStorage.getItem("language") === "ru" ? "ru" : "en",
@@ -233,13 +180,16 @@ export default function App() {
     document.documentElement.lang = language;
     localStorage.setItem("language", language);
   }, [language]);
-  const [branch, branchSet] = useState("main"),
-    [bug, setBug] = useState(""),
-    [target, setTarget] = useState(matrix[0]),
-    [status, setStatus] = useState("idle"),
-    [seconds, tick] = useState(0);
-  const [logs, write] = useState(initial),
-    [yaml, showYaml] = useState(false),
+  const [branch, branchSet] = useState("main");
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [target, setTarget] = useState(matrix[0].name);
+  const [simulation, setSimulation] = useState<Simulation>({
+    ...engine.idle,
+    logs: initial,
+  });
+  const { status, seconds, logs } = simulation;
+  const lowCoverage = belowThreshold(simulation.coverage).length > 0;
+  const [yaml, showYaml] = useState(false),
     [modal, open] = useState(""),
     [hint, toggleHint] = useState(false),
     [copied, copy] = useState(false);
@@ -251,37 +201,41 @@ export default function App() {
     );
   const consoleRef = useRef<HTMLDivElement>(null);
   const running = status === "running",
-    active = Math.floor(seconds / 2),
     failed = status === "failed",
     done = status === "success",
     task = tasks[progress],
-    stage = stages.find((s) => s.name === modal);
+    stage = jobs.find((s) => s.name === modal);
   function advance() {
     setProgress(progress + 1);
     toggleHint(false);
   }
-  function reset() {
-    setStatus("idle");
-    tick(0);
-    write(initial);
+  function reset(coverage = simulation.coverage, nextBranch = branch) {
+    setSimulation({
+      ...engine.idle,
+      branch: nextBranch,
+      coverage,
+      logs: initial,
+    });
     showYaml(false);
   }
-  function finish(result: string, list: string[], duration: number) {
-    setStatus(result);
-    write(list);
-    save(
-      [
-        {
-          branch,
-          status: result,
-          duration,
-          logs: list,
-          time: new Date().toISOString(),
-        },
-        ...runs,
-      ].slice(0, 20),
-    );
-    if (completesTask(progress, branch, result)) advance();
+  function resetRun() {
+    setFailure(null);
+    branchSet("main");
+    reset(engine.idle.coverage, "main");
+  }
+  function updateRun(next: Simulation) {
+    setSimulation(next);
+    if (next.status === "running" || next.status === "idle") return;
+    const run = {
+      branch: next.branch,
+      status: next.status,
+      duration: next.seconds,
+      logs: next.logs,
+      time: new Date().toISOString(),
+    };
+    save((previous) => [run, ...previous].slice(0, 20));
+    if (completesTask(progress, next.branch, next.status, next.failure?.job))
+      advance();
   }
   useEffect(() => {
     localStorage.setItem("progress", String(progress));
@@ -291,63 +245,7 @@ export default function App() {
     if (consoleRef.current)
       consoleRef.current.scrollTop = yaml ? 0 : consoleRef.current.scrollHeight;
   }, [logs, yaml]);
-  const onTick = useEffectEvent(() => {
-    const next = seconds + 1;
-    tick(next);
-    const results = (start: number) =>
-      matrix
-        .slice(start, start + 2)
-        .map(
-          (env) =>
-            `${env === bug ? "✗" : "✓"} Vitest • ${env.replace(" ", " / Node ")}`,
-        );
-    if (next === 5) {
-      write([...logs, `✓ ${stages[2].result}`, ...results(0)]);
-      return;
-    }
-    if (next % 2) return;
-    const list = [...logs];
-    if (next === 6) {
-      list.push(`✓ ${stages[3].result}`, ...results(2));
-      if (matrix.includes(bug)) {
-        finish(
-          "failed",
-          [
-            ...list,
-            "✗ FAIL canDeploy: expected false, received true",
-            "✗ Build, E2E and Deploy blocked",
-          ],
-          next,
-        );
-        return;
-      }
-    }
-    if (next === 10 && bug === "E2E") {
-      finish(
-        "failed",
-        [...list, "✗ Playwright: browser assertion failed", "✗ Deploy blocked"],
-        next,
-      );
-      return;
-    }
-    const index = active < 2 ? active : active + 2;
-    list.push(`✓ ${stages[index].result}`);
-    if (next === 12) finish("success", list, next);
-    else if (next === 10 && !canDeploy(branch, true))
-      finish("success", [...list, "→ Deploy skipped: not main"], next);
-    else if (next === 4)
-      write([
-        ...list,
-        ...stages.slice(2, 5).map((job) => `$ ${job.command}`),
-        "→ Node 22 / 24 × Ubuntu / Windows • fail-fast: false",
-      ]);
-    else
-      write([
-        ...list,
-        ...(next === 8 ? ["→ Download build artifact: dist/"] : []),
-        `$ ${stages[index + 1].command}`,
-      ]);
-  });
+  const onTick = useEffectEvent(() => updateRun(engine.tick(simulation)));
   useEffect(() => {
     if (!running) return;
     const timer = setTimeout(() => onTick(), 1000);
@@ -360,89 +258,6 @@ export default function App() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  function node(i: number) {
-    const { name, icon: Icon, color, command } = stages[i];
-    const parallel = i >= 2 && i <= 4;
-    const phase = parallel ? 2 : i > 4 ? i - 2 : i;
-    const skipped =
-      (done && i === 7 && branch !== "main") || (failed && phase >= active);
-    const bad = (i === 4 && matrix.includes(bug)) || (i === 6 && bug === "E2E");
-    const complete = active > phase || (i === 2 && seconds >= 5);
-    const pass = complete && !bad;
-    const live = running && phase === active && !complete;
-    const state = skipped
-      ? t.skipped
-      : pass
-        ? t.success
-        : live
-          ? t.running
-          : bad && complete
-            ? t.failed
-            : bad
-              ? t.failureSet
-              : t.idle;
-    return (
-      <button
-        key={name}
-        className={`stage ${pass ? "pass" : ""} ${live ? "live" : ""} ${parallel ? "check-job" : ""} ${skipped ? "blocked" : ""}`}
-        style={{ color }}
-        onClick={() => open(name)}
-        aria-label={`${name} · ${state}`}
-      >
-        <div className="tile">
-          <Icon size={parallel ? 21 : 32} strokeWidth={1.8} />
-          {(bad || pass || live || skipped) && (
-            <span className={bad && !live && !skipped ? "bad" : ""}>
-              {skipped ? (
-                "–"
-              ) : live ? (
-                <LoaderCircle className="animate-spin" />
-              ) : bad ? (
-                <X />
-              ) : (
-                <Check />
-              )}
-            </span>
-          )}
-        </div>
-        <strong>{name}</strong>
-        {i === 4 ? (
-          <div className="matrix">
-            {matrix.map((env, k) => {
-              const ready = seconds >= (k < 2 ? 5 : 6);
-              const broken = bug === env;
-              return (
-                <span
-                  key={env}
-                  className={
-                    ready ? (broken ? "red" : "green") : live ? "working" : ""
-                  }
-                >
-                  {ready ? (broken ? "✗" : "✓") : live ? "◌" : "·"}{" "}
-                  {env.replace(" ", " / ")}
-                </span>
-              );
-            })}
-          </div>
-        ) : (
-          <small>
-            {skipped
-              ? t.skipped
-              : i === 2
-                ? "ESLint + Prettier"
-                : i === 6
-                  ? "Playwright + axe"
-                  : command}
-          </small>
-        )}
-        {[0, 5, 6].includes(i) && (
-          <div className="link">
-            <ChevronRight size={17} />
-          </div>
-        )}
-      </button>
-    );
-  }
   const selected = runs[Number(modal.split("#")[1])];
   return (
     <>
@@ -543,22 +358,19 @@ export default function App() {
               title={t.reset}
               disabled={running}
               className="reset outlineBtn"
-              onClick={() => {
-                reset();
-                setBug("");
-                branchSet("main");
-              }}
+              onClick={resetRun}
             >
               <RotateCcw size={19} />
             </button>
             <button
               className="primary"
               onClick={() => {
-                if (running) finish("stopped", [...logs, "stopLog"], seconds);
+                if (running) updateRun(engine.stop(simulation));
                 else {
-                  reset();
-                  setStatus("running");
-                  write([`→ ${branch} • simulation`, "$ actions/checkout"]);
+                  showYaml(false);
+                  setSimulation(
+                    engine.start(branch, failure, simulation.coverage),
+                  );
                 }
               }}
             >
@@ -571,7 +383,7 @@ export default function App() {
             </button>
           </div>
         </section>
-        <section className="panel">
+        <section className="panel pipeline-panel">
           <div className="bar">
             <div className="group">
               <Workflow size={20} />
@@ -586,16 +398,21 @@ export default function App() {
                   value={branch}
                   onChange={(e) => {
                     branchSet(e.target.value);
-                    reset();
+                    reset(simulation.coverage, e.target.value);
                   }}
                 >
                   <option>main</option>
                   <option>feature/demo</option>
                 </select>
               </label>
+              <span className="pipeline-event">
+                {branch === "main" ? "Push" : "Pull request → main"}
+              </span>
             </div>
             <div className="group">
               <span
+                role="status"
+                aria-label={t.pipeline}
                 className={
                   "badge " + (failed ? "red" : running || done ? "green" : "")
                 }
@@ -609,25 +426,18 @@ export default function App() {
               </span>
             </div>
           </div>
-          <div className="graph">
-            {node(0)}
-            {node(1)}
-            <div className="fork">
-              <div className="parallel">
-                <div className="parallel-title">
-                  <GitFork size={14} />
-                  {t.parallel}
-                  <span>Node 22 / 24</span>
-                </div>
-                {node(2)}
-                {node(3)}
-                {node(4)}
-              </div>
-            </div>
-            {node(5)}
-            {node(6)}
-            {node(7)}
-          </div>
+          <PipelineGraph
+            language={language}
+            run={simulation}
+            failure={failure}
+            open={open}
+          />
+          <RunReports
+            run={simulation}
+            language={language}
+            failure={failure}
+            changeCoverage={reset}
+          />
         </section>
         <div className="lower">
           <section className="panel terminal">
@@ -642,10 +452,7 @@ export default function App() {
                 </button>
                 <button
                   className={yaml ? "on" : ""}
-                  onClick={() => {
-                    showYaml(true);
-                    if (progress === 4) advance();
-                  }}
+                  onClick={() => showYaml(true)}
                 >
                   <FileCode2 size={17} />
                   pipeline.yml
@@ -672,14 +479,20 @@ export default function App() {
                   <button
                     title={t.clear}
                     disabled={running}
-                    onClick={() => write([])}
+                    onClick={() => setSimulation({ ...simulation, logs: [] })}
                   >
                     <Trash2 size={17} />
                   </button>
                 )}
               </div>
             </div>
-            <div className="output" ref={consoleRef}>
+            <div
+              className="output"
+              ref={consoleRef}
+              role="region"
+              aria-label={yaml ? "pipeline.yml" : t.terminal}
+              tabIndex={0}
+            >
               {yaml ? (
                 <pre>{workflow}</pre>
               ) : (
@@ -720,18 +533,24 @@ export default function App() {
                 <Target size={20} className="green" />
                 <b>{t.practice}</b>
               </div>
-              <span className="count">{progress} / 5</span>
+              <span className="count">
+                {progress} / {tasks.length}
+              </span>
             </div>
             <div className="lesson">
               <div className="segments">
                 {tasks.map((_, i) => (
-                  <i key={i} className={i <= progress ? "lit" : ""} />
+                  <i key={i} className={i < progress ? "lit" : ""} />
                 ))}
               </div>
               <h2>
                 {task ? `${progress + 1}. ${translate(task[0])}` : t.complete}
               </h2>
-              <p>{task ? translate(task[1]) : t.next}</p>
+              {task?.[0] === "readTask" && yaml ? (
+                <DeployQuestion language={language} onCorrect={advance} />
+              ) : (
+                <p>{task ? translate(task[1]) : t.next}</p>
+              )}
               {task ? (
                 <>
                   <button className="hint" onClick={() => toggleHint(!hint)}>
@@ -747,9 +566,10 @@ export default function App() {
               ) : (
                 <button
                   className="hint"
+                  disabled={running}
                   onClick={() => {
                     setProgress(0);
-                    reset();
+                    resetRun();
                   }}
                 >
                   {t.restart}
@@ -790,16 +610,21 @@ export default function App() {
               {stage && (
                 <>
                   <code>{stage.command}</code>
-                  <p>{translate(stage.info)}</p>
-                  {stage.info === "test" && (
+                  <p>{t[stage.id]}</p>
+                  <JobRelations
+                    job={stage}
+                    language={language}
+                    run={simulation}
+                  />
+                  {stage.id === "unit" && (
                     <label className="target">
                       {t.environment}
                       <select
-                        disabled={running || !!bug}
+                        disabled={running || !!failure}
                         value={target}
                         onChange={(e) => setTarget(e.target.value)}
                       >
-                        {matrix.map((env) => (
+                        {matrix.map(({ name: env }) => (
                           <option value={env} key={env}>
                             {env.replace(" ", " / Node ")}
                           </option>
@@ -807,33 +632,31 @@ export default function App() {
                       </select>
                     </label>
                   )}
-                  {(stage.info === "test" || stage.info === "e2e") && (
-                    <button
-                      className="primary"
-                      disabled={
-                        running ||
-                        (!!bug &&
-                          (stage.info === "test"
-                            ? bug === "E2E"
-                            : bug !== "E2E"))
-                      }
-                      onClick={() => {
-                        setBug(
-                          bug ? "" : stage.info === "test" ? target : "E2E",
-                        );
-                        reset();
-                        open("");
-                      }}
-                    >
-                      {(
-                        stage.info === "test"
-                          ? matrix.includes(bug)
-                          : bug === "E2E"
-                      )
-                        ? t.fix
-                        : t.fail}
-                    </button>
-                  )}
+                  {(stage.id === "unit" || stage.id === "e2e") &&
+                    (lowCoverage ? (
+                      <p>{t.lowCoverage}</p>
+                    ) : (
+                      <button
+                        className="primary"
+                        disabled={
+                          running ||
+                          (failure !== null && failure.job !== stage.id)
+                        }
+                        onClick={() => {
+                          setFailure(
+                            failure
+                              ? null
+                              : stage.id === "unit"
+                                ? { job: "unit", environment: target }
+                                : { job: "e2e" },
+                          );
+                          reset();
+                          open("");
+                        }}
+                      >
+                        {failure?.job === stage.id ? t.fix : t.fail}
+                      </button>
+                    ))}
                 </>
               )}
               {modal === "history" &&
@@ -870,7 +693,7 @@ export default function App() {
                   <p>{t.cdBody}</p>
                   <b>Workflow → Job → Step</b>
                   <p>{t.structure}</p>
-                  {stages.map((s) => (
+                  {jobs.map((s) => (
                     <button
                       key={s.name}
                       className="row"

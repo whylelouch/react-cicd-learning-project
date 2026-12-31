@@ -19,10 +19,12 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const click = (name: string | RegExp) => fireEvent.click(button(name));
 const branch = () => screen.getByRole("combobox", { name: "Branch" });
+const pipelineStatus = () => screen.getByRole("status", { name: "Pipeline" });
 const select = (value: string) =>
   fireEvent.change(branch(), { target: { value } });
 function tick(seconds: number) {
@@ -43,7 +45,7 @@ test("running locks settings, stopping cancels future ticks and saves a history 
   expect(screen.getByText(/last 20 runs/)).toBeVisible();
   click("Close");
   run(3);
-  expect(screen.getByText("Running")).toBeVisible();
+  expect(pipelineStatus()).toHaveTextContent("Running");
   expect(branch()).toBeDisabled();
   expect(button("Reset run")).toBeDisabled();
   expect(button("Clear terminal")).toBeDisabled();
@@ -51,6 +53,9 @@ test("running locks settings, stopping cancels future ticks and saves a history 
   tick(12);
   expect(screen.getByText("00:03")).toBeVisible();
   expect(screen.getByText("Stopped")).toBeVisible();
+  expect(button("Checkout · Passed")).toBeVisible();
+  expect(button("Install · Cancelled")).toBeVisible();
+  expect(button("Deploy · Cancelled")).toBeVisible();
   expect(branch()).toBeEnabled();
   expect(screen.getByText("0 / 5")).toBeVisible();
   click("History");
@@ -75,7 +80,7 @@ test("main completes all stages in order and restores results on remount", () =>
     tick(2);
     expect(screen.getByText(stage)).toBeVisible();
   }
-  expect(screen.getByText("Passed")).toBeVisible();
+  expect(pipelineStatus()).toHaveTextContent("Passed");
   expect(screen.getByText("00:12")).toBeVisible();
   view.unmount();
   render(<App />);
@@ -88,8 +93,12 @@ test("feature builds without publishing or advancing the first exercise", () => 
   render(<App />);
   select("feature/demo");
   run(12);
-  expect(screen.getByText("Passed")).toBeVisible();
+  expect(pipelineStatus()).toHaveTextContent("Passed");
   expect(screen.getByText("Skipped")).toBeVisible();
+  expect(button("Deploy · Skipped")).toBeVisible();
+  expect(
+    screen.getByText(/Pull requests into main run checks only/),
+  ).toBeVisible();
   expect(screen.getByText(/Production build created/)).toBeVisible();
   expect(screen.getByText(/Deploy skipped/)).toBeVisible();
   expect(screen.queryByText(/Deployment successful/)).toBeNull();
@@ -102,8 +111,9 @@ test("failure blocks build and deploy, fixing allows retry", () => {
   click(/^Unit Tests /);
   click("Fail a test");
   run(12);
-  expect(screen.getByText("Failed")).toBeVisible();
-  expect(screen.getByText(/Build, E2E and Deploy blocked/)).toBeVisible();
+  expect(pipelineStatus()).toHaveTextContent("Failed");
+  expect(button("Unit Tests · Failed")).toBeVisible();
+  expect(screen.getByText(/Build blocked \(unit\)/)).toBeVisible();
   expect(
     screen.queryByText(
       /\$ npm run build|Production build created|Deployment successful/,
@@ -113,7 +123,7 @@ test("failure blocks build and deploy, fixing allows retry", () => {
   click(/^Unit Tests /);
   click("Fix test");
   run(12);
-  expect(screen.getByText("Passed")).toBeVisible();
+  expect(pipelineStatus()).toHaveTextContent("Passed");
 });
 test("all five tasks require the correct sequence and can restart", () => {
   render(<App />);
@@ -138,10 +148,52 @@ test("all five tasks require the correct sequence and can restart", () => {
   expect(yaml).toBeVisible();
   expect(yaml).toHaveTextContent("needs: [lint, typecheck, unit]");
   expect(yaml).toHaveTextContent("needs: build");
+  expect(screen.getByText("4 / 5")).toBeVisible();
+  click("Pull request into main");
+  expect(
+    within(screen.getByRole("group", { name: /E2E passed/ })).getByRole(
+      "status",
+    ),
+  ).toHaveTextContent(/pull request/i);
+  expect(screen.getByText("4 / 5")).toBeVisible();
+  click("Manual run on main");
   expect(screen.getByText("All exercises complete!")).toBeVisible();
   click("Start over");
   expect(screen.getByText("0 / 5")).toBeVisible();
   expect(screen.getByText("Idle")).toBeVisible();
+});
+test("an E2E failure cannot substitute for a failed unit test", () => {
+  localStorage.setItem("progress", "2");
+  render(<App />);
+  click(/^E2E Tests /);
+  click("Fail a test");
+  run(10);
+  expect(screen.getByText("2 / 5")).toBeVisible();
+  click(/^E2E Tests /);
+  click("Fix test");
+  click(/^Unit Tests /);
+  click("Fail a test");
+  run(6);
+  expect(screen.getByText("3 / 5")).toBeVisible();
+});
+test("the workflow question supports retries in Russian and saves completion", () => {
+  localStorage.setItem("progress", "4");
+  const view = render(<App />);
+  click("Русский");
+  click("pipeline.yml");
+  click("Ручной запуск из feature/demo");
+  expect(
+    within(screen.getByRole("group", { name: /E2E прошли/ })).getByRole(
+      "status",
+    ),
+  ).toHaveTextContent("main");
+  click("Терминал");
+  expect(screen.getByText("4 / 5")).toBeVisible();
+  click("pipeline.yml");
+  click("Ручной запуск из main");
+  view.unmount();
+  render(<App />);
+  expect(screen.getByText("Все задания выполнены!")).toBeVisible();
 });
 test("switches language and restores it on mount", () => {
   const view = render(<App />);
@@ -184,7 +236,7 @@ test("manual copy fallback and terminal clearing", () => {
   expect(screen.queryByText("Pipeline ready.")).toBeNull();
 });
 
-test("matrix failure allows peers to finish but skips dependent jobs", () => {
+test("matrix failure allows peers to finish but blocks dependent jobs", () => {
   render(<App />);
   click(/^Unit Tests /);
   fireEvent.change(screen.getByLabelText("Environment"), {
@@ -198,8 +250,11 @@ test("matrix failure allows peers to finish but skips dependent jobs", () => {
   expect(screen.getByText(/✗ Vitest • Ubuntu \/ Node 24/)).toBeVisible();
   tick(1);
   expect(screen.getByText(/✓ Vitest • Windows \/ Node 24/)).toBeVisible();
-  for (const job of ["Build", "E2E Tests", "Deploy"])
-    expect(button(job + " · Skipped")).toBeVisible();
+  for (const job of ["Build", "E2E Tests", "Lighthouse CI", "Deploy"])
+    expect(button(job + " · Blocked")).toBeVisible();
+  expect(
+    screen.getByText(/Ubuntu \/ Node 24 · Unit Tests failed/),
+  ).toBeVisible();
 });
 test("E2E failure preserves build and blocks only deployment", () => {
   render(<App />);
@@ -208,6 +263,125 @@ test("E2E failure preserves build and blocks only deployment", () => {
   run(10);
   expect(button("Build · Passed")).toBeVisible();
   expect(button("E2E Tests · Failed")).toBeVisible();
-  expect(button("Deploy · Skipped")).toBeVisible();
-  expect(screen.getByText(/Download build artifact/)).toBeVisible();
+  expect(button("Deploy · Blocked")).toBeVisible();
+  expect(button("Lighthouse CI · Passed")).toBeVisible();
+  expect(screen.getAllByText(/Download build artifact/)).toHaveLength(2);
+});
+test("the connections distinguish a blocked path from a branch skip", () => {
+  // jsdom has no layout observer. Playwright checks the actual layout.
+  let resize: () => void;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  render(<App />);
+  act(() => resize());
+  const graph = screen.getByRole("group", { name: "Job dependencies" });
+  const edges = (state: string) =>
+    graph.querySelectorAll(`svg g[data-state="${state}"]`);
+  const build = button("Build · Idle");
+  fireEvent.pointerEnter(build);
+  expect(graph.querySelectorAll(".direct-edge")).toHaveLength(5);
+  fireEvent.pointerLeave(build);
+  expect(graph.querySelectorAll(".direct-edge")).toHaveLength(0);
+  click(/^Unit Tests /);
+  click("Fail a test");
+  run(4);
+  expect(edges("running")).toHaveLength(3);
+  tick(2);
+  expect(edges("blocked")).toHaveLength(4);
+  expect(edges("skipped")).toHaveLength(0);
+  click("Reset run");
+  select("feature/demo");
+  run(10);
+  expect(edges("skipped")).toHaveLength(1);
+  expect(edges("blocked")).toHaveLength(0);
+});
+test("the dependency view shows live parents and only direct dependents", () => {
+  render(<App />);
+  run(8);
+  expect(button("Lighthouse CI · Running")).toBeVisible();
+  expect(button("E2E Tests · Running")).toBeVisible();
+  click("Build · Passed");
+  const details = screen.getByRole("dialog", { name: "Build" });
+  for (const name of ["Linting", "TypeCheck", "Unit Tests"])
+    expect(within(details).getByText(name + " · Passed")).toBeVisible();
+  expect(within(details).getByText("Lighthouse CI · Running")).toBeVisible();
+  tick(2);
+  expect(within(details).getByText("E2E Tests · Passed")).toBeVisible();
+  click("Close");
+  click("Deploy · Running");
+  const deploy = within(screen.getByRole("dialog", { name: "Deploy" }));
+  expect(deploy.getByText("E2E Tests · Passed")).toBeVisible();
+  expect(deploy.queryByText("Lighthouse CI · Passed")).toBeNull();
+});
+
+test("coverage gates block a build without completing the broken test exercise", () => {
+  localStorage.setItem("progress", "2");
+  render(<App />);
+  click(/^Coverage/);
+  const score = screen.getByRole("slider", { name: "Branches" });
+  fireEvent.change(score, { target: { value: "74" } });
+  click("Run pipeline");
+  expect(score).toBeDisabled();
+  tick(6);
+  expect(button("Build · Blocked")).toBeVisible();
+  expect(screen.getByText(/Coverage: branches 74% < 75%/)).toBeVisible();
+  expect(screen.getByText("2 / 5")).toBeVisible();
+  click(/^Artifacts/);
+  expect(screen.getByText("No build artifact was created.")).toBeVisible();
+  expect(screen.getAllByRole("listitem")).toHaveLength(4);
+  click(/^Coverage/);
+  fireEvent.change(screen.getByRole("slider", { name: "Branches" }), {
+    target: { value: "75" },
+  });
+  run(12);
+  expect(button("Deploy · Passed")).toBeVisible();
+  click("Restore scores");
+  expect(button("Build · Idle")).toBeVisible();
+});
+
+test("artifacts arrive progressively and survive a stop after build", () => {
+  render(<App />);
+  click(/^Artifacts/);
+  expect(screen.queryByRole("list")).toBeNull();
+  run(5);
+  expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  tick(3);
+  expect(screen.getByText("dist-1")).toBeVisible();
+  expect(screen.getAllByText("Received")).toHaveLength(2);
+  click("Stop");
+  expect(screen.getAllByText("Received")).toHaveLength(2);
+  expect(screen.getAllByRole("listitem")).toHaveLength(5);
+  click("Reset run");
+  expect(screen.queryByRole("list")).toBeNull();
+});
+
+test("Pages is produced on main, a failed E2E produces a trace, PRs keep their reports", () => {
+  render(<App />);
+  click(/^Artifacts/);
+  const archive = () => within(screen.getByRole("list", { name: "Artifacts" }));
+  run(12);
+  expect(archive().getByText("github-pages")).toBeVisible();
+  expect(archive().getByText("Published")).toBeVisible();
+  expect(archive().getAllByRole("listitem")).toHaveLength(7);
+  click(/^E2E Tests/);
+  click("Fail a test");
+  run(10);
+  expect(archive().getByText("playwright-traces")).toBeVisible();
+  expect(archive().getByText("dist-1")).toBeVisible();
+  expect(archive().queryByText("github-pages")).toBeNull();
+  click("Reset run");
+  select("feature/demo");
+  expect(screen.getByText(/Pull requests do not create/)).toBeVisible();
+  run(10);
+  expect(archive().getByText("lighthouse-1")).toBeVisible();
+  expect(archive().getAllByRole("listitem")).toHaveLength(6);
+  expect(archive().queryByText("github-pages")).toBeNull();
 });

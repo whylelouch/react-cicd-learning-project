@@ -47,10 +47,45 @@ test("failed test prevents build", async ({ page }) => {
   await button(page, /^Unit Tests /).click();
   await button(page, "Fail a test").click();
   await button(page, "Run pipeline").click();
-  await expect(page.getByText(/Build, E2E and Deploy blocked/)).toBeVisible({
+  await expect(page.getByText(/Build blocked \(unit\)/)).toBeVisible({
     timeout: 12000,
   });
+  await expect(button(page, "Lighthouse CI · Blocked")).toBeVisible();
+  await expect(button(page, "Deploy · Blocked")).toBeVisible();
   await expect(page.getByText(/Production build created/)).toHaveCount(0);
+});
+
+test("the graph reflows on a phone and exposes direct job dependencies", async ({
+  page,
+}) => {
+  const graph = page.getByRole("group", { name: "Job dependencies" });
+  const build = button(page, "Build · Idle");
+  const e2e = button(page, "E2E Tests · Idle");
+  const lighthouse = button(page, "Lighthouse CI · Idle");
+  const deploy = button(page, "Deploy · Idle");
+  await expect(graph.locator("svg.graph-edges g")).toHaveCount(10);
+  await build.focus();
+  await expect(graph.locator(".direct-edge")).toHaveCount(5);
+  await deploy.focus();
+  await expect(graph.locator(".direct-edge")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  const details = page.getByRole("dialog", { name: "Deploy" });
+  await expect(details.getByText("E2E Tests · Idle")).toBeVisible();
+  await expect(details.getByText(/Lighthouse/)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 320, height: 720 });
+  await expect(graph).toHaveCSS("flex-direction", "column");
+  const buildBox = await build.boundingBox();
+  const e2eBox = await e2e.boundingBox();
+  const reportBox = await lighthouse.boundingBox();
+  expect(e2eBox!.y).toBeGreaterThan(buildBox!.y + buildBox!.height);
+  expect(reportBox!.x).toBeGreaterThan(e2eBox!.x + e2eBox!.width);
+  expect(reportBox!.x + reportBox!.width).toBeLessThanOrEqual(320);
+  await button(page, "Русский").click();
+  await page.getByRole("combobox").selectOption("feature/demo");
+  await expect(button(page, "Build · Ожидание")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Пайплайн" })).toBeInViewport();
+  await audit(page);
 });
 async function audit(page: Page) {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -80,5 +115,48 @@ test("axe: Russian history dialog", async ({ page }) => {
   await button(page, "Русский").click();
   await button(page, "История").click();
   await expect(page.getByRole("dialog", { name: "История" })).toBeVisible();
+  await audit(page);
+});
+
+test("axe: read the workflow and answer the last question by keyboard", async ({
+  page,
+}) => {
+  await page.evaluate(() => localStorage.setItem("progress", "4"));
+  await page.reload();
+  await button(page, "pipeline.yml").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab"); // Copy
+  await page.keyboard.press("Tab");
+  const workflow = page.getByRole("region", { name: "pipeline.yml" });
+  await expect(workflow).toBeFocused();
+  await page.keyboard.press("End");
+  await expect
+    .poll(() => workflow.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("group", { name: /E2E passed/ }).getByRole("status"),
+  ).toContainText("pull requests");
+  await audit(page);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("All exercises complete!")).toBeVisible();
+});
+
+test("axe: adjust simulated coverage by keyboard and inspect artifacts on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await button(page, "Русский").click();
+  await button(page, /^Покрытие/).click();
+  const branches = page.getByRole("slider", { name: "Ветви" });
+  await branches.press("Home");
+  await expect(branches).toHaveValue("0");
+  await audit(page);
+  await button(page, "Вернуть значения").click();
+  await expect(branches).toHaveValue("81");
+  await button(page, /^Артефакты/).click();
+  await expect(page.getByText(/После успешных проверок Build/)).toBeVisible();
   await audit(page);
 });
