@@ -14,6 +14,14 @@ import { messages, type Language } from "../i18n";
 import { environmentStatus, type Simulation, type Failure } from "./engine";
 import { matrix, jobs } from "./workflow";
 import { belowThreshold } from "./coverage";
+import { GitGraph } from "./GitGraph";
+import {
+  advanceMain,
+  addCommit,
+  syncBranch,
+  type GitHistory,
+  type Side,
+} from "./gitHistory";
 import "./pullRequest.css";
 
 const copy = {
@@ -102,13 +110,33 @@ type Props = {
   run: Simulation;
   language: Language;
   failure: Failure | null;
-  merged: boolean;
+  git: GitHistory;
+  change: (git: GitHistory) => void;
   startPR: (failure: Failure | null) => void;
   merge: () => void;
 };
 
 export function PullRequest(props: Props) {
-  const { language, run, merged, startPR, failure } = props;
+  const { language, run, git, startPR, failure, change } = props;
+  const { merged } = git;
+  function sync(side?: Side) {
+    change(syncBranch(git, side));
+    startPR(failure);
+  }
+  const graph = (
+    <GitGraph
+      key={git.commits.length}
+      git={git}
+      language={language}
+      disabled={run.status === "running"}
+      change={change}
+      sync={sync}
+      commit={() => {
+        change(addCommit(git, "commit"));
+        startPR(failure);
+      }}
+    />
+  );
   const c = copy[language];
   return (
     <section className="pr-lab" aria-label={c.protection}>
@@ -130,14 +158,26 @@ export function PullRequest(props: Props) {
           </button>
         </div>
       ) : (
-        <OpenRequest {...props} />
+        <OpenRequest {...props} graph={graph} sync={sync} />
       )}
+      {merged && graph}
     </section>
   );
 }
 
-function OpenRequest({ run, language, failure, startPR, merge }: Props) {
-  const [behind, setBehind] = useState(false);
+function OpenRequest({
+  run,
+  language,
+  failure,
+  startPR,
+  merge,
+  git,
+  change,
+  graph,
+  sync,
+}: Props & { graph: React.ReactNode; sync: () => void }) {
+  const behind = git.sync !== "current";
+  const conflict = git.sync === "conflict";
   const [thread, setThread] = useState(false);
   const c = copy[language],
     t = messages[language];
@@ -168,6 +208,7 @@ function OpenRequest({ run, language, failure, startPR, merge }: Props) {
           {ready ? c.ready : c.blocked}
         </strong>
       </div>
+      {graph}
       <div className="pr-columns">
         <div>
           <h3>
@@ -195,14 +236,14 @@ function OpenRequest({ run, language, failure, startPR, merge }: Props) {
               );
             })}
           </ul>
-          {hint && <p>{hint}</p>}
+          {!conflict && hint && <p>{hint}</p>}
           <div className="pr-actions">
-            {!running && run.status !== "success" && (
+            {!conflict && !running && run.status !== "success" && (
               <button className="outlineBtn" onClick={() => startPR(failure)}>
                 {c.retry}
               </button>
             )}
-            {!running && !low && (
+            {!conflict && !running && !low && (
               <button
                 className="outlineBtn"
                 onClick={() =>
@@ -229,15 +270,14 @@ function OpenRequest({ run, language, failure, startPR, merge }: Props) {
               <GitBranch />
               {behind ? c.behind : c.current}
             </strong>
-            <button
-              disabled={running}
-              onClick={() => {
-                if (behind) startPR(failure);
-                setBehind(!behind);
-              }}
-            >
-              {behind ? c.update : c.advance}
-            </button>
+            {!conflict && (
+              <button
+                disabled={running}
+                onClick={() => (behind ? sync() : change(advanceMain(git)))}
+              >
+                {behind ? c.update : c.advance}
+              </button>
+            )}
           </div>
           <div className="pr-rule">
             <strong className={thread ? "pr-wait" : "pr-pass"}>

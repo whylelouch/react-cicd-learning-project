@@ -1,0 +1,133 @@
+.git-view {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.git-view .pr-actions {
+  margin: 0;
+  gap: 14px;
+}
+.git-view button {
+  color: #a6cfff;
+}
+.git-map {
+  display: flex;
+  margin: 10px 0;
+  background: #0d1219;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.git-lanes {
+  display: grid;
+  grid-template-rows: 60px 68px;
+  align-items: center;
+  padding: 0 12px;
+  border-right: 1px solid var(--line);
+  color: #92c4ff;
+}
+.git-lanes code:first-child {
+  color: var(--mint);
+}
+.git-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  flex: 1;
+}
+.git-track {
+  background: radial-gradient(#ffffff12 1px, transparent 1px) center/16px 16px;
+  position: relative;
+  height: 130px;
+}
+.git-map .git-track svg {
+  position: absolute;
+  width: 100%;
+  height: 124px;
+  stroke-width: 2.5;
+  fill: none;
+  pointer-events: none;
+}
+.git-track .git-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 38px;
+  height: 38px;
+  justify-content: center;
+  color: #92c4ff;
+  border-radius: 50%;
+}
+.git-track .main {
+  color: var(--mint);
+}
+.git-node i {
+  width: 15px;
+  height: 15px;
+  border: 3px solid currentColor;
+  background: #0d1219;
+  border-radius: 50%;
+}
+.git-node:is([aria-pressed="true"], :hover) i {
+  background: currentColor;
+  box-shadow: 0 0 0 5px #ffffff20;
+}
+.git-node code {
+  position: absolute;
+  top: 33px;
+}
+.git-info,
+.git-method,
+.git-method [role="group"] {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.git-info strong {
+  color: #edf1f9;
+}
+.git-info code {
+  color: #c3b6ff;
+}
+.git-method,
+.git-conflict {
+  margin-top: 12px;
+}
+.git-method [role="group"] {
+  border: 1px solid #384457;
+  border-radius: 8px;
+  gap: 0;
+  overflow: hidden;
+}
+.git-method button {
+  padding: 0 14px;
+}
+.git-method button[aria-pressed="true"] {
+  background: #193932;
+  color: var(--mint);
+}
+.git-method p {
+  margin: 0;
+  flex: 1 1 270px;
+}
+.git-conflict .pr-actions {
+  margin-top: 8px;
+}
+.git-conflict button {
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .git-lanes {
+    padding: 0 6px;
+  }
+  .git-lanes code {
+    font-size: 11px;
+  }
+  .git-view .pr-actions,
+  .git-info {
+    gap: 6px;
+  }
+  .git-info {
+    align-items: start;
+    flex-direction: column;
+  }
+}

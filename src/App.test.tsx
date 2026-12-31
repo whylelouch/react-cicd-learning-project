@@ -499,3 +499,30 @@ test("a failed matrix check blocks merging until fixed and rerun", () => {
   expect(checks.getAllByText("Failed")).toHaveLength(4);
   expect(button("Merge pull request")).toBeDisabled();
 });
+
+test("preview links, conflicts, fresh checks and squash history", () => {
+  render(<App />);
+  select("feature/demo");
+  expect(screen.getByText("Parents · C0 + C2")).toBeVisible();
+  click(/^C0 ·/);
+  expect(screen.getByText("Root commit")).toBeVisible();
+  click("Squash");
+  expect(screen.getByText("Parents · C0")).toBeVisible();
+  click("Add commit and run checks");
+  expect(button("Add commit and run checks")).toBeDisabled();
+  tick(10);
+  expect(button("Merge pull request")).toBeEnabled();
+  click("Simulate conflict");
+  expect(button("Run pipeline")).toBeDisabled();
+  expect(button("Merge pull request")).toBeDisabled();
+  click(/^Keep main/);
+  expect(screen.getByText('accent = "blue"')).toBeVisible();
+  expect(screen.getByText("Required checks · 0/8")).toBeVisible();
+  click(/^C5 ·/);
+  expect(screen.getByText("Parents · C3 + C4")).toBeVisible();
+  tick(10);
+  click("Merge pull request");
+  expect(screen.getByText("Parents · C4")).toBeVisible();
+  expect(button(/C6 · main · Squash feature/)).toBeVisible();
+  expect(screen.queryByText(/Preview ·/)).toBeNull();
+});

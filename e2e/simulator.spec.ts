@@ -206,3 +206,23 @@ test("protected PR on a phone supports keyboard review and merge", async ({
   await expect(page.getByText("Слито в main")).toBeVisible();
   await expect(page.getByRole("combobox")).toHaveValue("main");
 });
+
+test("mobile Git graph connects commits and resolves a conflict by keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.getByRole("combobox").selectOption("feature/demo");
+  const edges = page.locator(".git-track path");
+  await expect(edges).toHaveCount(4);
+  expect((await edges.first().boundingBox())!.width).toBeGreaterThan(30);
+  await button(page, "Squash").press("Enter");
+  await expect(edges).toHaveCount(3);
+  await button(page, "Simulate conflict").press("Enter");
+  await audit(page);
+  await button(page, /^Keep feature/).press("Enter");
+  await expect(page.getByText('accent = "mint"')).toBeVisible();
+  await expect(button(page, "Merge pull request")).toBeDisabled();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+});
