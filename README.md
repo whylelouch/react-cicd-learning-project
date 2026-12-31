@@ -8,7 +8,7 @@ English is the default interface language. Use **EN / RU** in the header to swit
 
 ## Run locally
 
-Use Git and Node.js 22.24.0, pinned in [`.nvmrc`](.nvmrc). If you downloaded the ZIP, extract it with the hidden `.github` directory intact. The simulator reads the workflow from that directory.
+Use Git and Node.js 22.24.0, pinned in [`.nvmrc`](.nvmrc). If you downloaded the ZIP, extract it with the hidden `.github` directory and `.lighthouserc.json` intact. The simulator reads the workflow and Lighthouse targets from these files.
 
 From the directory containing `package.json`, run the following commands. Skip the first two if you already use this version of Node.js without nvm.
 
@@ -47,6 +47,10 @@ The simulator uses a local [workflow model](src/simulator/workflow.ts). It group
 Open **Coverage** below the graph. The sliders set simulated percentages for all four environments. The markers use the [same thresholds as Vitest](src/simulator/coverage.ts). Set **Branches** to 74% and run the pipeline. The reports are available, but the coverage check blocks Build. Try 75% to pass the threshold. This experiment is separate from the broken unit test exercise. Fix any configured test failure before editing the scores.
 
 Open **Artifacts** to follow the current run. Each completed environment with a report contributes a coverage archive. E2E and Lighthouse receive the same `dist/` build. Compare a successful run on `main` (Pages package), a pull request (no Pages package) and an E2E failure (Playwright traces). The simulator models the first attempt of each run. Real files are available in GitHub Actions.
+
+Open **Lighthouse** and set Performance to 89 or Accessibility to 99. Run the pipeline on `main` and look for warnings in the terminal. Deployment still succeeds if E2E passes. The five performance metrics are illustrative values linked to the slider. Use the real Lighthouse reports for measurements.
+
+Open **CodeQL** and select **Run scan**, or start the pipeline to launch both workflows. Expand an alert, compare the code, apply a fix and scan again to confirm it. The examples and severity levels are simulated. Fixes affect only this browser session. **Restore examples** starts the exercise over.
 
 ## Local checks
 

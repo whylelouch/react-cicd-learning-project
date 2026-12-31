@@ -1,3 +1,4 @@
+import { sampleScores, warnings, target, type Scores } from "./lighthouse";
 import {
   belowThreshold,
   metrics,
@@ -30,6 +31,7 @@ export type JobState = {
 };
 
 export type Simulation = {
+  scores: Scores;
   coverage: Coverage;
   branch: string;
   failure: Failure | null;
@@ -113,6 +115,18 @@ function advanceJob(job: Job, run: Simulation) {
     );
   } else {
     states[job.id].status = "success";
+    if (job.id === "lighthouse") {
+      logs.push(
+        "→ Lighthouse · " +
+          Object.entries(run.scores)
+            .map(([name, value]) => name + " " + value)
+            .join(" · "),
+      );
+      for (const key of warnings(run.scores))
+        logs.push(
+          `⚠ Lighthouse: ${key} ${run.scores[key]} < ${target(key)} (warn)`,
+        );
+    }
     logs.push(`✓ ${job.result}`);
   }
 }
@@ -121,6 +135,7 @@ export function createEngine(definitions: Job[]) {
   const levels = dependencyLevels(definitions);
   const order = levels.flat();
   const idle: Simulation = {
+    scores: sampleScores,
     coverage: sampleCoverage,
     branch: "main",
     failure: null,
@@ -136,6 +151,7 @@ export function createEngine(definitions: Job[]) {
     branch: string,
     failure: Failure | null = null,
     coverage: Coverage = sampleCoverage,
+    scores: Scores = sampleScores,
   ): Simulation {
     if (
       failure?.job === "unit" &&
@@ -145,6 +161,7 @@ export function createEngine(definitions: Job[]) {
     const run: Simulation = {
       ...idle,
       coverage: { ...coverage },
+      scores: { ...scores },
       branch,
       failure,
       status: "running",

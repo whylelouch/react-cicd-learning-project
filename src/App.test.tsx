@@ -385,3 +385,57 @@ test("Pages is produced on main, a failed E2E produces a trace, PRs keep their r
   expect(archive().getAllByRole("listitem")).toHaveLength(6);
   expect(archive().queryByText("github-pages")).toBeNull();
 });
+
+test("Lighthouse warnings are advisory and the scores reset with the run", () => {
+  render(<App />);
+  click("Lighthouse");
+  const score = (name: string) => screen.getByRole("slider", { name });
+  for (const [name, value] of [
+    ["Performance", "89"],
+    ["Accessibility", "99"],
+    ["SEO", "30"],
+    ["Best Practices", "49"],
+  ]) {
+    fireEvent.change(score(name), { target: { value } });
+  }
+  expect(screen.getByText(/Compress the largest/)).toBeVisible();
+  run(1);
+  expect(score("Performance")).toBeDisabled();
+  tick(11);
+  expect(button("Deploy · Passed")).toBeVisible();
+  expect(screen.getByText(/⚠ Lighthouse: Performance 89/)).toBeVisible();
+  expect(screen.getByText(/⚠ Lighthouse: Accessibility 99/)).toBeVisible();
+  expect(button(/Lighthouse ⚠ 2/)).toBeVisible();
+  click("Restore scores");
+  expect(score("Accessibility")).toHaveValue("100");
+  fireEvent.change(score("Performance"), { target: { value: "90" } });
+  run(12);
+  expect(button("Lighthouse")).toBeVisible();
+  click("Reset run");
+  expect(score("Performance")).toHaveValue("94");
+});
+
+test("CodeQL scans independently and confirms fixes only on rescan", () => {
+  render(<App />);
+  click("CodeQL");
+  run(1);
+  expect(screen.getByText("Analyze")).toHaveAttribute("aria-current", "step");
+  click("Stop");
+  tick(1);
+  expect(screen.getByText("Open alerts · 4")).toBeVisible();
+  for (const level of ["Critical", "High", "Medium", "Low"]) {
+    const row = screen.getByText(level).closest("details")!;
+    fireEvent.click(row.querySelector("summary")!);
+    fireEvent.click(within(row).getByRole("button", { name: "Apply fix" }));
+  }
+  expect(screen.getByText("Open alerts · 4")).toBeVisible();
+  click("Scan again");
+  click("Lighthouse");
+  tick(2);
+  click("CodeQL 0");
+  expect(screen.getByText("No open alerts")).toBeVisible();
+  click("Restore examples");
+  click("Run scan");
+  tick(2);
+  expect(screen.getByText("Open alerts · 4")).toBeVisible();
+});

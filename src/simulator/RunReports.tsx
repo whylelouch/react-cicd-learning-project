@@ -1,6 +1,12 @@
+import { CodeQLPanel, type useCodeQL } from "./CodeQLPanel";
+import { LighthousePanel } from "./LighthousePanel";
+import { warnings, type Scores } from "./lighthouse";
+
 import { useState } from "react";
 import {
   Archive,
+  Gauge,
+  ShieldCheck,
   ArrowRight,
   ChartNoAxesColumn,
   Check,
@@ -22,9 +28,11 @@ import {
 import "./reports.css";
 
 type Props = {
+  scan: ReturnType<typeof useCodeQL>;
   run: Simulation;
   failure: Failure | null;
   language: Language;
+  changeScores: (scores: Scores) => void;
   changeCoverage: (values: Coverage) => void;
 };
 
@@ -198,20 +206,40 @@ function ArtifactPanel({
   );
 }
 
+const panels = {
+  coverage: ChartNoAxesColumn,
+  artifacts: Archive,
+  Lighthouse: Gauge,
+  CodeQL: ShieldCheck,
+};
 export function RunReports(props: Props) {
   const { language, run } = props;
   const t = messages[language];
-  const [panel, setPanel] = useState<"coverage" | "artifacts" | null>(null);
+  const [panel, setPanel] = useState<keyof typeof panels | null>(null);
   const files = artifacts(run);
   const missed = belowThreshold(run.coverage);
   const measured =
     run.states.unit.status === "success" ||
     (run.states.unit.status === "failed" && run.failure?.job !== "unit");
+  const warningCount = warnings(run.scores).length;
+  const badges = {
+    CodeQL: props.scan.phase === "Results" && (
+      <span>{props.scan.open.length}</span>
+    ),
+    Lighthouse: run.states.lighthouse.status === "success" &&
+      warningCount > 0 && <span className="caution">⚠ {warningCount}</span>,
+    artifacts: <span>{files.length}</span>,
+    coverage: (measured || missed.length > 0) && (
+      <span className={missed.length ? "low" : ""}>
+        {metrics.length - missed.length}/{metrics.length}
+      </span>
+    ),
+  };
   return (
     <div className="run-reports">
       <div className="report-switch">
-        {(["coverage", "artifacts"] as const).map((key) => {
-          const Icon = key === "coverage" ? ChartNoAxesColumn : Archive;
+        {(Object.keys(panels) as (keyof typeof panels)[]).map((key) => {
+          const Icon = panels[key];
           return (
             <button
               key={key}
@@ -220,20 +248,18 @@ export function RunReports(props: Props) {
               onClick={() => setPanel(panel === key ? null : key)}
             >
               <Icon size={17} />
-              {t[key]}
-              {key === "artifacts" ? (
-                <span>{files.length}</span>
-              ) : measured || missed.length > 0 ? (
-                <span className={missed.length ? "low" : ""}>
-                  {metrics.length - missed.length}/{metrics.length}
-                </span>
-              ) : null}
+              {key === "Lighthouse" || key === "CodeQL" ? key : t[key]}
+              {badges[key]}
               <ChevronDown size={14} />
             </button>
           );
         })}
       </div>
       <div id="run-details" hidden={!panel}>
+        {panel === "CodeQL" && (
+          <CodeQLPanel scan={props.scan} language={language} />
+        )}
+        {panel === "Lighthouse" && <LighthousePanel {...props} />}
         {panel === "coverage" && <CoveragePanel {...props} />}
         {panel === "artifacts" && (
           <ArtifactPanel run={run} language={language} files={files} />
