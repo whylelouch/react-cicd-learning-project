@@ -31,6 +31,7 @@ import workflow from "../.github/workflows/pipeline.yml?raw";
 import { completesTask } from "./pipeline";
 import { engine, type Failure, type Simulation } from "./simulator/engine";
 import { belowThreshold } from "./simulator/coverage";
+import { newHistory, integrate, addCommit } from "./simulator/gitHistory";
 import { PullRequest } from "./simulator/PullRequest";
 import { RunReports } from "./simulator/RunReports";
 import { jobs, matrix } from "./simulator/workflow";
@@ -183,7 +184,8 @@ export default function App() {
     localStorage.setItem("language", language);
   }, [language]);
   const [branch, branchSet] = useState("main");
-  const [merged, setMerged] = useState(false);
+  const [git, setGit] = useState(newHistory);
+  const conflict = branch !== "main" && git.sync === "conflict";
   const [failure, setFailure] = useState<Failure | null>(null);
   const [target, setTarget] = useState(matrix[0].name);
   const [simulation, setSimulation] = useState<Simulation>({
@@ -242,7 +244,7 @@ export default function App() {
     );
   }
   function resetRun() {
-    setMerged(false);
+    setGit(newHistory());
     scan.reset();
     setFailure(null);
     branchSet("main");
@@ -389,6 +391,7 @@ export default function App() {
             </button>
             <button
               className="primary"
+              disabled={conflict}
               onClick={() => {
                 if (running) updateRun(engine.stop(simulation));
                 else startRun(branch, failure);
@@ -417,7 +420,7 @@ export default function App() {
                   disabled={running}
                   value={branch}
                   onChange={(e) => {
-                    setMerged(false);
+                    setGit(newHistory());
                     branchSet(e.target.value);
                     reset(simulation.coverage, e.target.value);
                   }}
@@ -467,13 +470,16 @@ export default function App() {
             language={language}
             run={simulation}
             failure={failure}
-            merged={merged}
+            git={git}
+            change={setGit}
             startPR={(nextFailure) => {
-              setMerged(false);
+              if (branch === "main") setGit(newHistory());
+              else if (nextFailure !== failure)
+                setGit(addCommit(git, nextFailure ? "fail" : "fix"));
               startRun("feature/demo", nextFailure);
             }}
             merge={() => {
-              setMerged(true);
+              setGit(integrate(git));
               startRun("main", null);
             }}
           />
@@ -679,9 +685,12 @@ export default function App() {
                         className="primary"
                         disabled={
                           running ||
+                          conflict ||
                           (failure !== null && failure.job !== stage.id)
                         }
                         onClick={() => {
+                          if (branch !== "main")
+                            setGit(addCommit(git, failure ? "fix" : "fail"));
                           setFailure(
                             failure
                               ? null

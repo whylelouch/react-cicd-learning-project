@@ -45,6 +45,15 @@ Select **Create pull request** below the graph to start checks on `feature/demo`
 
 Switching back to `main` manually leaves the exercise without merging. **Reset run** also clears the practice PR.
 
+### Explore Git history
+
+Open a simulated pull request to see the commit graph. Select a commit to inspect its parents and the value of `accent` in the sample `theme.ts` file. The identifiers C0, C1 and so on belong to this exercise. Dashed lines preview the result before you merge.
+
+- **Merge** creates a commit with two parents. **Squash** creates one commit on `main` with the same final content and only the previous `main` commit as its parent. Switch between them to compare the edges.
+- **Add commit and run checks** advances `feature/demo` and starts a fresh run. Retrying the same checks leaves the graph unchanged.
+- **Simulate conflict** edits the same line on both branches. Pick the version you want to keep. The simulator records the resolution on `feature/demo` and runs the checks again. Resolve any review comments before merging.
+- **Merge pull request** applies the selected strategy. The final graph stays visible while `main` runs. A new PR starts a fresh exercise.
+
 ### Read the dependency graph
 
 Follow the arrows from a prerequisite to the job that needs it. Hover over a stage or focus it with Tab to highlight its direct connections. Open the stage to inspect the live status of its prerequisites and dependents.
