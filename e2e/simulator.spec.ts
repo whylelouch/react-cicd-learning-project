@@ -42,6 +42,24 @@ test("stop and retry on feature without deploy", async ({ page }) => {
   await button(page, "History").click();
   await expect(button(page, /feature\/demo · Passed/)).toBeVisible();
   await expect(button(page, /feature\/demo · Stopped/)).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 740 });
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox").first().press("Space");
+  await dialog.getByRole("checkbox").last().press("Space");
+  await audit(page);
+  await button(page, "Compare 2/2").press("Enter");
+  await expect(dialog.getByRole("table")).toHaveCount(2);
+  await audit(page);
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await button(page, "Back to history").click();
+  await button(page, /feature\/demo · Passed/).click();
+  await expect(dialog.getByRole("region", { name: "Timeline" })).toBeVisible();
+  await audit(page);
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
 });
 test("failed test prevents build", async ({ page }) => {
   await button(page, /^Unit Tests /).click();

@@ -33,6 +33,8 @@ import { engine, type Failure, type Simulation } from "./simulator/engine";
 import { belowThreshold } from "./simulator/coverage";
 import { newHistory, integrate, addCommit } from "./simulator/gitHistory";
 import { PullRequest } from "./simulator/PullRequest";
+import { capture, readHistory, type SavedRun } from "./simulator/history";
+import { RunHistory } from "./simulator/RunHistory";
 import { RunReports } from "./simulator/RunReports";
 import { jobs, matrix } from "./simulator/workflow";
 import { PipelineView } from "./simulator/Timeline";
@@ -48,13 +50,6 @@ const tasks = [
   ["readTask", "readBody", "readHint"],
 ];
 const initial = ["CI/CD Simulator v2.0", "initialized", "ready", "start"];
-type Run = {
-  branch: string;
-  time: string;
-  status: string;
-  duration: number;
-  logs: string[];
-};
 const time = (n: number) => `00:${String(n).padStart(2, "0")}`;
 function Github() {
   return (
@@ -203,8 +198,8 @@ export default function App() {
   const [progress, setProgress] = useState(() =>
       Number(localStorage.getItem("progress") || 0),
     ),
-    [runs, save] = useState<Run[]>(() =>
-      JSON.parse(localStorage.getItem("runs") || "[]"),
+    [runs, save] = useState<SavedRun[]>(() =>
+      readHistory(localStorage.getItem("runs")),
     );
   const consoleRef = useRef<HTMLDivElement>(null);
   const running = status === "running",
@@ -254,14 +249,10 @@ export default function App() {
   function updateRun(next: Simulation) {
     setSimulation(next);
     if (next.status === "running" || next.status === "idle") return;
-    const run = {
-      branch: next.branch,
-      status: next.status,
-      duration: next.seconds,
-      logs: next.logs,
-      time: new Date().toISOString(),
-    };
-    save((previous) => [run, ...previous].slice(0, 20));
+    const run = capture(next, new Date().toISOString());
+    save((previous) =>
+      [{ ...run, id: (previous[0]?.id ?? 0) + 1 }, ...previous].slice(0, 20),
+    );
     if (completesTask(progress, next.branch, next.status, next.failure?.job))
       advance();
   }
@@ -286,7 +277,7 @@ export default function App() {
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, []);
-  const selected = runs[Number(modal.split("#")[1])];
+
   return (
     <>
       <header>
@@ -636,18 +627,14 @@ export default function App() {
       {modal && (
         <div className="overlay" onClick={() => open("")}>
           <div
-            className="panel"
+            className={modal === "history" ? "panel history-dialog" : "panel"}
             role="dialog"
             aria-modal
             aria-labelledby="dialog-title"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bar">
-              <h2 id="dialog-title">
-                {selected
-                  ? `${t.runLabel} #${Number(modal.split("#")[1]) + 1}`
-                  : translate(modal)}
-              </h2>
+              <h2 id="dialog-title">{translate(modal)}</h2>
               <button autoFocus aria-label={t.close} onClick={() => open("")}>
                 <X size={20} />
               </button>
@@ -708,31 +695,12 @@ export default function App() {
                     ))}
                 </>
               )}
-              {modal === "history" &&
-                (!runs.length ? (
-                  <p>{t.empty}</p>
-                ) : (
-                  runs.map((r, i) => (
-                    <button
-                      className="row"
-                      key={i}
-                      onClick={() => open(`run #${i}`)}
-                    >
-                      {r.time.endsWith("Z")
-                        ? new Date(r.time).toLocaleString(language)
-                        : r.time}{" "}
-                      · {r.branch} · {translate(r.status)} · {r.duration}{" "}
-                      {t.seconds} <ChevronRight size={16} />
-                    </button>
-                  ))
-                ))}
-              {selected && (
-                <>
-                  <pre>{selected.logs.map(translate).join("\n")}</pre>
-                  <button className="hint" onClick={() => open("history")}>
-                    {t.back}
-                  </button>
-                </>
+              {modal === "history" && (
+                <RunHistory
+                  runs={runs}
+                  language={language}
+                  translate={translate}
+                />
               )}
               {modal === "guide" && (
                 <>
