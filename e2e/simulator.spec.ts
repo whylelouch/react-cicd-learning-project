@@ -226,3 +226,24 @@ test("mobile Git graph connects commits and resolves a conflict by keyboard", as
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
 });
+
+test("Timeline on mobile supports keyboard inspection and stopped jobs", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await button(page, "Русский").click();
+  await button(page, "Таймлайн").press("Enter");
+  await button(page, "Критический путь").press("Enter");
+  const windows = button(page, /^Unit Tests · Windows \/ Node 22/);
+  await windows.press("Enter");
+  await expect(page.getByText("По плану · 4 с – 6 с")).toBeVisible();
+  await audit(page);
+  await button(page, "Запустить пайплайн").click();
+  await button(page, "Остановить").click();
+  await expect(page.getByText("Не запускалось")).toBeVisible();
+  await expect(windows).toHaveAccessibleName(/Отменено/);
+  await audit(page);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+});

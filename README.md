@@ -63,6 +63,14 @@ Follow the arrows from a prerequisite to the job that needs it. Hover over a sta
 
 The simulator uses a local [workflow model](src/simulator/workflow.ts). It groups repeated checkout and install steps for teaching and uses simulated durations in seconds. The [engine](src/simulator/engine.ts) and [graph](src/simulator/PipelineGraph.tsx) share the same `needs` relationships. The YAML tab displays the real workflow for comparison. When changing job dependencies, update the model alongside the YAML.
 
+### Read the timeline
+
+Switch between **Dependencies** and **Timeline** during a run. The vertical line tracks the simulated clock. Dark bars show scheduled work and the filled portion shows elapsed time. Select a row to inspect timing or the reason a job never ran. **Job details** opens the same controls as the dependency graph.
+
+- On `main`, compare 21 seconds of sequential work with 12 seconds of parallel execution. Each matrix runner contributes separately. The preview assumes a successful run. On completion or interruption, totals use only the work actually performed.
+- Toggle **Critical path** to highlight every chain that determines the finish time. TypeCheck and the two Windows runners tie. Lighthouse runs alongside E2E and does not delay deployment. On a pull request, deployment is skipped and both E2E and Lighthouse finish at 10 seconds.
+- Stop at 5 seconds to compare completed Ubuntu runners, interrupted Windows runners and the unstarted Build job. These times belong to the simulator.
+
 ### Explore coverage and artifacts
 
 Open **Coverage** below the graph. The sliders set simulated percentages for all four environments. The markers use the [same thresholds as Vitest](src/simulator/coverage.ts). Set **Branches** to 74% and run the pipeline. The reports are available, but the coverage check blocks Build. Try 75% to pass the threshold. This experiment is separate from the broken unit test exercise. Fix any configured test failure before editing the scores.
