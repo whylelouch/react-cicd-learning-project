@@ -1,3 +1,4 @@
+import { useCodeQL } from "./simulator/CodeQLPanel";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   Activity,
@@ -188,6 +189,7 @@ export default function App() {
     logs: initial,
   });
   const { status, seconds, logs } = simulation;
+  const scan = useCodeQL();
   const lowCoverage = belowThreshold(simulation.coverage).length > 0;
   const [yaml, showYaml] = useState(false),
     [modal, open] = useState(""),
@@ -209,19 +211,25 @@ export default function App() {
     setProgress(progress + 1);
     toggleHint(false);
   }
-  function reset(coverage = simulation.coverage, nextBranch = branch) {
+  function reset(
+    coverage = simulation.coverage,
+    nextBranch = branch,
+    scores = simulation.scores,
+  ) {
     setSimulation({
       ...engine.idle,
       branch: nextBranch,
+      scores,
       coverage,
       logs: initial,
     });
     showYaml(false);
   }
   function resetRun() {
+    scan.reset();
     setFailure(null);
     branchSet("main");
-    reset(engine.idle.coverage, "main");
+    reset(engine.idle.coverage, "main", engine.idle.scores);
   }
   function updateRun(next: Simulation) {
     setSimulation(next);
@@ -368,8 +376,14 @@ export default function App() {
                 if (running) updateRun(engine.stop(simulation));
                 else {
                   showYaml(false);
+                  scan.scan();
                   setSimulation(
-                    engine.start(branch, failure, simulation.coverage),
+                    engine.start(
+                      branch,
+                      failure,
+                      simulation.coverage,
+                      simulation.scores,
+                    ),
                   );
                 }
               }}
@@ -433,10 +447,14 @@ export default function App() {
             open={open}
           />
           <RunReports
+            scan={scan}
             run={simulation}
             language={language}
             failure={failure}
             changeCoverage={reset}
+            changeScores={(scores) =>
+              reset(simulation.coverage, branch, scores)
+            }
           />
         </section>
         <div className="lower">

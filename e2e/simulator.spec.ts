@@ -160,3 +160,26 @@ test("axe: adjust simulated coverage by keyboard and inspect artifacts on mobile
   await expect(page.getByText(/После успешных проверок Build/)).toBeVisible();
   await audit(page);
 });
+
+test("mobile Lighthouse and CodeQL support keyboard input and rescans", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await button(page, "Русский").click();
+  await button(page, "Lighthouse").click();
+  await page.getByRole("slider", { name: "Performance" }).press("Home");
+  await expect(page.getByText(/Сожмите самое/)).toBeVisible();
+  await audit(page);
+  await button(page, "CodeQL").click();
+  await button(page, "Запустить анализ").click();
+  const issue = page.locator("summary").filter({ hasText: "Critical" });
+  await issue.press("Enter");
+  await button(page, "Исправить").click();
+  await audit(page);
+  await button(page, "Проверить снова").click();
+  await expect(page.getByText("Открытые предупреждения · 3")).toBeVisible();
+  await expect(issue).toHaveCount(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+});
