@@ -67,7 +67,7 @@ jobs:
           NODE
       - name: Save coverage report
         if: always() && hashFiles('coverage/coverage-summary.json') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.os }}-node-${{ matrix.node }}
           path: coverage/
@@ -87,7 +87,7 @@ jobs:
         run: mkdir -p public && git archive --format=zip -o public/ci-cd-learning-project.zip HEAD
       - run: npm run build -- --base=./
       - id: bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist-${{ github.run_attempt }}
           path: dist/
@@ -113,7 +113,7 @@ jobs:
         run: npm run test:e2e
       - name: Save browser traces on failure
         if: failure() && hashFiles('test-results/**/*.zip') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-traces
           path: test-results/
@@ -143,7 +143,7 @@ jobs:
       - run: npm run lighthouse
       - name: Save Lighthouse reports
         if: always() && hashFiles('.lighthouseci/*.html') != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lighthouse-${{ github.run_attempt }}
           path: .lighthouseci/*.html
