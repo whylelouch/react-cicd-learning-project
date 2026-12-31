@@ -1,0 +1,272 @@
+.overlay .editor-dialog[role="dialog"] {
+  width: min(1120px, 96vw);
+  max-height: 94dvh;
+  scroll-padding-top: 72px;
+}
+.editor-dialog > .bar {
+  position: sticky;
+  top: 0;
+  background: #15181e;
+  z-index: 2;
+}
+.yaml-lab {
+  font-size: 13px;
+  color: #c5cfdf;
+}
+.yc-tools,
+.yc-tools div,
+.yc-actions,
+.yc-caption,
+.yc-caption span,
+.yc-valid {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.yc-tools,
+.yc-actions {
+  flex-wrap: wrap;
+}
+.yc-tools {
+  margin-bottom: 14px;
+}
+.yc-tools div {
+  margin-right: auto;
+  gap: 0;
+  padding: 3px;
+  border: 1px solid #394150;
+  border-radius: 8px;
+}
+.yc-tools button,
+.yc-inspect button,
+#yc-diagnostic button {
+  min-height: 34px;
+  text-align: left;
+}
+.yc-tools div button {
+  padding: 0 12px;
+  border-radius: 5px;
+}
+.yc-tools [aria-pressed="true"] {
+  color: var(--mint);
+  background: #193932;
+}
+.yaml-lab p {
+  font-size: 13px;
+  color: #abb8ca;
+  margin: 12px 0 0;
+}
+.yaml-lab .yc-task {
+  margin: 0 0 14px;
+  padding-left: 12px;
+  color: #f5dc9a;
+  border-left: 2px solid #f5dc9a;
+}
+.yc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.yc-caption {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.yc-caption strong {
+  color: #eef2fa;
+}
+.yc-caption span {
+  font: 12px var(--mono);
+  gap: 6px;
+}
+.yc-source {
+  position: relative;
+  background: #0b0f15;
+  border: 1px solid #374053;
+  border-radius: 8px;
+  height: clamp(320px, 58vh, 610px);
+  overflow: hidden;
+}
+.yc-source:focus-within {
+  border-color: var(--mint);
+}
+.yc-source pre,
+.yc-source textarea {
+  position: absolute;
+  inset: 0 0 0 44px;
+  white-space: pre;
+  overflow: hidden;
+  padding: 12px 10px;
+  font: 13px/21px var(--mono);
+  font-variant-ligatures: none;
+  margin: 0;
+  tab-size: 2;
+  color: #f3d9ac;
+  border: 0;
+}
+.yc-source pre:first-child {
+  left: 0;
+  right: auto;
+  width: 44px;
+  background: #141a24;
+  text-align: right;
+  color: #9daabf;
+}
+.yc-source textarea {
+  overflow: auto;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: white;
+  outline: none;
+  width: calc(100% - 44px);
+  height: 100%;
+}
+.yc-source textarea::selection {
+  background: #387dca70;
+}
+.yc-key {
+  color: #87c8ff;
+}
+.yc-comment {
+  color: #9eafbf;
+}
+.yc-error {
+  color: #ff95a4;
+  overflow-wrap: anywhere;
+}
+.yc-error svg {
+  flex-shrink: 0;
+}
+.yc-valid {
+  color: var(--mint);
+  padding-top: 10px;
+}
+.yc-scroll {
+  overflow: auto;
+  max-height: 380px;
+  background:
+    radial-gradient(#ffffff16 1px, transparent 1px) center/16px 16px,
+    #0e1219;
+  border-radius: 8px;
+}
+.yc-graph {
+  position: relative;
+  margin: auto;
+}
+.yc-graph svg {
+  position: absolute;
+  fill: none;
+  stroke: #748198;
+  stroke-width: 1.75;
+}
+.yc-edge {
+  stroke: #8bcbff;
+}
+.yc-graph button {
+  position: absolute;
+  background: #19202c;
+  border: 1px solid #44536a;
+  display: grid;
+  gap: 2px;
+  width: 122px;
+  height: 52px;
+  padding: 5px 8px;
+  text-align: left;
+  border-radius: 8px;
+}
+.yc-graph b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 550 13px var(--mono);
+}
+.yc-graph button span {
+  font-size: 12px;
+}
+.yc-graph [aria-pressed="true"] {
+  border-color: #9fcaff;
+  box-shadow: 0 0 0 2px #81bfff33;
+}
+.yc-graph [data-status="success"],
+.yc-inspect li[aria-current] {
+  color: var(--mint);
+}
+.yc-graph [data-status="failed"],
+.yc-inspect [aria-pressed="true"] {
+  color: #ff95a4;
+}
+.yc-graph [data-status="blocked"],
+.yc-graph [data-status="skipped"] {
+  color: #ffd58b;
+}
+.yc-graph [data-fail="true"] {
+  border-color: #ff95a4;
+}
+.yc-graph [data-status="running"] {
+  background: #153552;
+  color: #b5e3ff;
+}
+.yc-actions {
+  margin: 12px 0;
+}
+.yc-actions .primary {
+  height: 38px;
+}
+.yc-inspect {
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.yc-inspect button {
+  color: #92c4ff;
+}
+.yc-inspect p {
+  margin: 0 0 8px;
+}
+.yc-inspect ol {
+  list-style: decimal;
+  padding-left: 24px;
+  margin: 6px 0 10px;
+  max-height: 120px;
+  overflow: auto;
+  font: 12px/1.7 var(--mono);
+}
+.yc-inspect .outlineBtn {
+  padding: 4px 10px;
+}
+@media (max-width: 780px) {
+  .yc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor-dialog .body {
+    padding: 12px;
+  }
+  .yc-source {
+    height: 310px;
+  }
+  .yc-source textarea,
+  .yc-source pre {
+    font-size: 12px;
+  }
+  .yc-tools {
+    gap: 6px 16px;
+  }
+}
+@media (max-width: 530px) {
+  .pipeline-views {
+    flex-wrap: wrap;
+    gap: 0 12px;
+    font-size: 11px;
+  }
+  .pipeline-views svg {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .yc-source pre:nth-child(2) {
+    visibility: hidden;
+  }
+  .yc-source textarea {
+    color: CanvasText;
+    caret-color: CanvasText;
+  }
+}

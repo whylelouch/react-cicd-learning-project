@@ -628,3 +628,44 @@ test("history retains logs from legacy runs without inventing reports", () => {
   expect(screen.getByText(/Stopped by user/)).toBeVisible();
   expect(screen.queryByRole("region", { name: "Timeline" })).toBeNull();
 });
+
+test("YAML editor validates drafts and simulates failures separately from the live workflow", () => {
+  render(<App />);
+  click("YAML editor");
+  const dialog = within(screen.getByRole("dialog"));
+  const edit = dialog.getByRole("textbox", { name: "YAML source" });
+  const original = (edit as HTMLTextAreaElement).value;
+  const change = (text: string) =>
+    fireEvent.change(edit, { target: { value: text } });
+  change(original.replace("needs: lint", "needs: deploy"));
+  expect(dialog.getByText(/Circular dependency/)).toBeVisible();
+  expect(dialog.queryByRole("button", { name: "Run YAML" })).toBeNull();
+  click(/Line 15 · Circular dependency/);
+  expect(edit).toHaveFocus();
+  const fixed = original.replace("needs: lint", "needs: [lint, test]");
+  change(fixed);
+  click(/^test Idle/);
+  click("Simulate failure · test");
+  click("Run YAML");
+  expect(edit).toHaveAttribute("readonly");
+  tick(2);
+  expect(button(/^deploy Blocked/)).toBeVisible();
+  click("Remove failure · test");
+  click("Run YAML");
+  tick(1);
+  click("Stop YAML");
+  expect(button(/^test Cancelled/)).toBeVisible();
+  click("Run YAML");
+  tick(4);
+  expect(dialog.getByText("Exercise complete")).toBeVisible();
+  click("Project copy");
+  expect((edit as HTMLTextAreaElement).value).toContain("needs: e2e");
+  click("Exercise");
+  expect(edit).toHaveValue(fixed);
+  click("Close");
+  expect(pipelineStatus()).toHaveTextContent("Idle");
+  click("YAML editor");
+  expect(screen.getByRole("textbox")).toHaveValue(fixed);
+  click("Reset draft");
+  expect(screen.getByRole("textbox")).toHaveValue(original);
+});
