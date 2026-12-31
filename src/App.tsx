@@ -31,6 +31,7 @@ import workflow from "../.github/workflows/pipeline.yml?raw";
 import { completesTask } from "./pipeline";
 import { engine, type Failure, type Simulation } from "./simulator/engine";
 import { belowThreshold } from "./simulator/coverage";
+import { PullRequest } from "./simulator/PullRequest";
 import { RunReports } from "./simulator/RunReports";
 import { jobs, matrix } from "./simulator/workflow";
 import { PipelineGraph, JobRelations } from "./simulator/PipelineGraph";
@@ -182,6 +183,7 @@ export default function App() {
     localStorage.setItem("language", language);
   }, [language]);
   const [branch, branchSet] = useState("main");
+  const [merged, setMerged] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [target, setTarget] = useState(matrix[0].name);
   const [simulation, setSimulation] = useState<Simulation>({
@@ -225,7 +227,22 @@ export default function App() {
     });
     showYaml(false);
   }
+  function startRun(nextBranch: string, nextFailure: Failure | null) {
+    showYaml(false);
+    scan.scan();
+    branchSet(nextBranch);
+    setFailure(nextFailure);
+    setSimulation(
+      engine.start(
+        nextBranch,
+        nextFailure,
+        simulation.coverage,
+        simulation.scores,
+      ),
+    );
+  }
   function resetRun() {
+    setMerged(false);
     scan.reset();
     setFailure(null);
     branchSet("main");
@@ -374,18 +391,7 @@ export default function App() {
               className="primary"
               onClick={() => {
                 if (running) updateRun(engine.stop(simulation));
-                else {
-                  showYaml(false);
-                  scan.scan();
-                  setSimulation(
-                    engine.start(
-                      branch,
-                      failure,
-                      simulation.coverage,
-                      simulation.scores,
-                    ),
-                  );
-                }
+                else startRun(branch, failure);
               }}
             >
               {running ? (
@@ -411,6 +417,7 @@ export default function App() {
                   disabled={running}
                   value={branch}
                   onChange={(e) => {
+                    setMerged(false);
                     branchSet(e.target.value);
                     reset(simulation.coverage, e.target.value);
                   }}
@@ -455,6 +462,20 @@ export default function App() {
             changeScores={(scores) =>
               reset(simulation.coverage, branch, scores)
             }
+          />
+          <PullRequest
+            language={language}
+            run={simulation}
+            failure={failure}
+            merged={merged}
+            startPR={(nextFailure) => {
+              setMerged(false);
+              startRun("feature/demo", nextFailure);
+            }}
+            merge={() => {
+              setMerged(true);
+              startRun("main", null);
+            }}
           />
         </section>
         <div className="lower">

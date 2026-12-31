@@ -183,3 +183,26 @@ test("mobile Lighthouse and CodeQL support keyboard input and rescans", async ({
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
 });
+
+test("protected PR on a phone supports keyboard review and merge", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await button(page, "Русский").click();
+  await button(page, "Создать pull request").click();
+  await button(page, "Добавить комментарий").press("Enter");
+  const merge = button(page, "Объединить pull request");
+  await expect(page.getByText("Обязательные проверки · 8/8")).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(merge).toBeDisabled();
+  await audit(page);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  await button(page, "Закрыть обсуждение").press("Enter");
+  await expect(merge).toBeEnabled();
+  await merge.press("Enter");
+  await expect(page.getByText("Слито в main")).toBeVisible();
+  await expect(page.getByRole("combobox")).toHaveValue("main");
+});
