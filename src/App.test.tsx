@@ -385,3 +385,117 @@ test("Pages is produced on main, a failed E2E produces a trace, PRs keep their r
   expect(archive().getAllByRole("listitem")).toHaveLength(6);
   expect(archive().queryByText("github-pages")).toBeNull();
 });
+
+test("Lighthouse warnings are advisory and the scores reset with the run", () => {
+  render(<App />);
+  click("Lighthouse");
+  const score = (name: string) => screen.getByRole("slider", { name });
+  for (const [name, value] of [
+    ["Performance", "89"],
+    ["Accessibility", "99"],
+    ["SEO", "30"],
+    ["Best Practices", "49"],
+  ]) {
+    fireEvent.change(score(name), { target: { value } });
+  }
+  expect(screen.getByText(/Compress the largest/)).toBeVisible();
+  run(1);
+  expect(score("Performance")).toBeDisabled();
+  tick(11);
+  expect(button("Deploy · Passed")).toBeVisible();
+  expect(screen.getByText(/⚠ Lighthouse: Performance 89/)).toBeVisible();
+  expect(screen.getByText(/⚠ Lighthouse: Accessibility 99/)).toBeVisible();
+  expect(button(/Lighthouse ⚠ 2/)).toBeVisible();
+  click("Restore scores");
+  expect(score("Accessibility")).toHaveValue("100");
+  fireEvent.change(score("Performance"), { target: { value: "90" } });
+  run(12);
+  expect(button("Lighthouse")).toBeVisible();
+  click("Reset run");
+  expect(score("Performance")).toHaveValue("94");
+});
+
+test("CodeQL scans independently and confirms fixes only on rescan", () => {
+  render(<App />);
+  click("CodeQL");
+  run(1);
+  expect(screen.getByText("Analyze")).toHaveAttribute("aria-current", "step");
+  click("Stop");
+  tick(1);
+  expect(screen.getByText("Open alerts · 4")).toBeVisible();
+  for (const level of ["Critical", "High", "Medium", "Low"]) {
+    const row = screen.getByText(level).closest("details")!;
+    fireEvent.click(row.querySelector("summary")!);
+    fireEvent.click(within(row).getByRole("button", { name: "Apply fix" }));
+  }
+  expect(screen.getByText("Open alerts · 4")).toBeVisible();
+  click("Scan again");
+  click("Lighthouse");
+  tick(2);
+  click("CodeQL 0");
+  expect(screen.getByText("No open alerts")).toBeVisible();
+  click("Restore examples");
+  click("Run scan");
+  tick(2);
+  expect(screen.getByText("Open alerts · 4")).toBeVisible();
+});
+
+test("protected main needs fresh checks and resolved conversations before merge", () => {
+  render(<App />);
+  click("Create pull request");
+  const merge = () => button("Merge pull request");
+  expect(branch()).toHaveValue("feature/demo");
+  expect(merge()).toBeDisabled();
+  const checks = within(screen.getByRole("list", { name: "Required checks" }));
+  expect(checks.getAllByRole("listitem")).toHaveLength(8);
+  expect(
+    checks.getByText("Unit Tests (windows-latest, Node 24)"),
+  ).toBeVisible();
+  click("Add review comment");
+  tick(10);
+  expect(screen.getByText("Required checks · 8/8")).toBeVisible();
+  expect(merge()).toBeDisabled();
+  click("Simulate a change on main");
+  click("Resolve conversation");
+  expect(merge()).toBeDisabled();
+  click("Update branch and rerun");
+  expect(screen.getByText("Required checks · 0/8")).toBeVisible();
+  expect(merge()).toBeDisabled();
+  tick(10);
+  expect(merge()).toBeEnabled();
+  click("Merge pull request");
+  expect(branch()).toHaveValue("main");
+  expect(screen.getByText("Merged into main")).toBeVisible();
+  expect(button("New pull request")).toBeDisabled();
+  tick(12);
+  expect(button("Deploy · Passed")).toBeVisible();
+  click("New pull request");
+  expect(merge()).toBeDisabled();
+  click("Stop");
+  expect(merge()).toBeDisabled();
+  click("Reset run");
+  expect(button("Create pull request")).toBeEnabled();
+});
+
+test("a failed matrix check blocks merging until fixed and rerun", () => {
+  render(<App />);
+  select("feature/demo");
+  click("Fail a unit test and rerun");
+  tick(6);
+  const checks = within(screen.getByRole("list", { name: "Required checks" }));
+  expect(checks.getAllByText("Failed")).toHaveLength(1);
+  expect(checks.getAllByText("Blocked")).toHaveLength(2);
+  expect(button("Merge pull request")).toBeDisabled();
+  click("Fix test and rerun");
+  tick(10);
+  expect(button("Merge pull request")).toBeEnabled();
+  click(/^Coverage/);
+  fireEvent.change(screen.getByRole("slider", { name: "Branches" }), {
+    target: { value: "74" },
+  });
+  expect(button("Merge pull request")).toBeDisabled();
+  click("Run PR checks");
+  tick(6);
+  expect(checks.getAllByText("Failed")).toHaveLength(4);
+  expect(button("Merge pull request")).toBeDisabled();
+});

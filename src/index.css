@@ -306,7 +306,7 @@ label:hover {
   display: inline-block;
   font-style: normal;
   width: 32px;
-  color: #606677;
+  color: var(--muted);
   user-select: none;
 }
 .blue {

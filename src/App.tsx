@@ -1,3 +1,4 @@
+import { useCodeQL } from "./simulator/CodeQLPanel";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   Activity,
@@ -30,6 +31,7 @@ import workflow from "../.github/workflows/pipeline.yml?raw";
 import { completesTask } from "./pipeline";
 import { engine, type Failure, type Simulation } from "./simulator/engine";
 import { belowThreshold } from "./simulator/coverage";
+import { PullRequest } from "./simulator/PullRequest";
 import { RunReports } from "./simulator/RunReports";
 import { jobs, matrix } from "./simulator/workflow";
 import { PipelineGraph, JobRelations } from "./simulator/PipelineGraph";
@@ -181,6 +183,7 @@ export default function App() {
     localStorage.setItem("language", language);
   }, [language]);
   const [branch, branchSet] = useState("main");
+  const [merged, setMerged] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [target, setTarget] = useState(matrix[0].name);
   const [simulation, setSimulation] = useState<Simulation>({
@@ -188,6 +191,7 @@ export default function App() {
     logs: initial,
   });
   const { status, seconds, logs } = simulation;
+  const scan = useCodeQL();
   const lowCoverage = belowThreshold(simulation.coverage).length > 0;
   const [yaml, showYaml] = useState(false),
     [modal, open] = useState(""),
@@ -209,19 +213,40 @@ export default function App() {
     setProgress(progress + 1);
     toggleHint(false);
   }
-  function reset(coverage = simulation.coverage, nextBranch = branch) {
+  function reset(
+    coverage = simulation.coverage,
+    nextBranch = branch,
+    scores = simulation.scores,
+  ) {
     setSimulation({
       ...engine.idle,
       branch: nextBranch,
+      scores,
       coverage,
       logs: initial,
     });
     showYaml(false);
   }
+  function startRun(nextBranch: string, nextFailure: Failure | null) {
+    showYaml(false);
+    scan.scan();
+    branchSet(nextBranch);
+    setFailure(nextFailure);
+    setSimulation(
+      engine.start(
+        nextBranch,
+        nextFailure,
+        simulation.coverage,
+        simulation.scores,
+      ),
+    );
+  }
   function resetRun() {
+    setMerged(false);
+    scan.reset();
     setFailure(null);
     branchSet("main");
-    reset(engine.idle.coverage, "main");
+    reset(engine.idle.coverage, "main", engine.idle.scores);
   }
   function updateRun(next: Simulation) {
     setSimulation(next);
@@ -366,12 +391,7 @@ export default function App() {
               className="primary"
               onClick={() => {
                 if (running) updateRun(engine.stop(simulation));
-                else {
-                  showYaml(false);
-                  setSimulation(
-                    engine.start(branch, failure, simulation.coverage),
-                  );
-                }
+                else startRun(branch, failure);
               }}
             >
               {running ? (
@@ -397,6 +417,7 @@ export default function App() {
                   disabled={running}
                   value={branch}
                   onChange={(e) => {
+                    setMerged(false);
                     branchSet(e.target.value);
                     reset(simulation.coverage, e.target.value);
                   }}
@@ -433,10 +454,28 @@ export default function App() {
             open={open}
           />
           <RunReports
+            scan={scan}
             run={simulation}
             language={language}
             failure={failure}
             changeCoverage={reset}
+            changeScores={(scores) =>
+              reset(simulation.coverage, branch, scores)
+            }
+          />
+          <PullRequest
+            language={language}
+            run={simulation}
+            failure={failure}
+            merged={merged}
+            startPR={(nextFailure) => {
+              setMerged(false);
+              startRun("feature/demo", nextFailure);
+            }}
+            merge={() => {
+              setMerged(true);
+              startRun("main", null);
+            }}
           />
         </section>
         <div className="lower">

@@ -8,7 +8,7 @@ English is the default interface language. Use **EN / RU** in the header to swit
 
 ## Run locally
 
-Use Git and Node.js 22.24.0, pinned in [`.nvmrc`](.nvmrc). If you downloaded the ZIP, extract it with the hidden `.github` directory intact. The simulator reads the workflow from that directory.
+Use Git and Node.js 22.24.0, pinned in [`.nvmrc`](.nvmrc). If you downloaded the ZIP, extract it with the hidden `.github` directory and `.lighthouserc.json` intact. The simulator reads the workflow and Lighthouse targets from these files.
 
 From the directory containing `package.json`, run the following commands. Skip the first two if you already use this version of Node.js without nvm.
 
@@ -33,6 +33,18 @@ For a separate experiment, trigger a failure in **E2E Tests**. The build stays g
 
 Use **History** to compare runs and **Guide** to review CI/CD terminology. **Start over** resets the exercises and run settings while keeping your history.
 
+### Try a pull request against protected main
+
+Select **Create pull request** below the graph to start checks on `feature/demo`. Selecting the feature branch manually also opens the panel, with checks waiting for a run. These rules are simulated locally. The exercise never changes your GitHub repository.
+
+1. Watch Linting, TypeCheck, four Unit Tests environments, Build and E2E Tests. Deploy is skipped on the PR. Lighthouse and CodeQL are advisory.
+2. Select **Fail a unit test and rerun**. Find the failed environment and the two blocked jobs. **Fix test and rerun** starts fresh checks.
+3. Add a review comment. Even with eight passing checks, you must resolve the conversation. The exercise requires no approvals.
+4. Simulate a change on `main`. Update the branch to rerun checks against the new base.
+5. Select **Merge pull request**. The simulator starts a separate run on `main` that can deploy. Use **History** to compare the two runs.
+
+Switching back to `main` manually leaves the exercise without merging. **Reset run** also clears the practice PR.
+
 ### Read the dependency graph
 
 Follow the arrows from a prerequisite to the job that needs it. Hover over a stage or focus it with Tab to highlight its direct connections. Open the stage to inspect the live status of its prerequisites and dependents.
@@ -47,6 +59,10 @@ The simulator uses a local [workflow model](src/simulator/workflow.ts). It group
 Open **Coverage** below the graph. The sliders set simulated percentages for all four environments. The markers use the [same thresholds as Vitest](src/simulator/coverage.ts). Set **Branches** to 74% and run the pipeline. The reports are available, but the coverage check blocks Build. Try 75% to pass the threshold. This experiment is separate from the broken unit test exercise. Fix any configured test failure before editing the scores.
 
 Open **Artifacts** to follow the current run. Each completed environment with a report contributes a coverage archive. E2E and Lighthouse receive the same `dist/` build. Compare a successful run on `main` (Pages package), a pull request (no Pages package) and an E2E failure (Playwright traces). The simulator models the first attempt of each run. Real files are available in GitHub Actions.
+
+Open **Lighthouse** and set Performance to 89 or Accessibility to 99. Run the pipeline on `main` and look for warnings in the terminal. Deployment still succeeds if E2E passes. The five performance metrics are illustrative values linked to the slider. Use the real Lighthouse reports for measurements.
+
+Open **CodeQL** and select **Run scan**, or start the pipeline to launch both workflows. Expand an alert, compare the code, apply a fix and scan again to confirm it. The examples and severity levels are simulated. Fixes affect only this browser session. **Restore examples** starts the exercise over.
 
 ## Local checks
 
