@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import {
   ChartGantt,
+  FileCode2,
   Network,
   Route,
   ChevronRight,
@@ -95,6 +96,10 @@ export function PipelineView(props: Props) {
         <button aria-pressed={showTime} onClick={() => setTime(true)}>
           <ChartGantt size={16} />
           {c.timeline}
+        </button>
+        <button aria-haspopup="dialog" onClick={() => props.open("editor")}>
+          <FileCode2 size={16} />
+          {messages[props.language].editor}
         </button>
       </div>
       {showTime ? (

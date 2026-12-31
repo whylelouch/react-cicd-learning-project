@@ -103,10 +103,18 @@ export const jobs: Job[] = [
   },
 ];
 
+export class DependencyCycle extends Error {
+  constructor(readonly path: string[]) {
+    super("Circular job dependencies: " + path.join(" → "));
+  }
+}
+
 // Layers arrange the graph. They are not synchronization barriers for the runner.
-export function dependencyLevels(definitions: Job[]) {
+export function dependencyLevels<
+  T extends { id: string; needs: string[]; duration: number },
+>(definitions: T[]) {
   if (!definitions.length) throw new Error("Empty workflow");
-  const remaining = new Set(definitions.map((job) => job.id));
+  const remaining = new Set<string>(definitions.map((job) => job.id));
   if (remaining.size !== definitions.length)
     throw new Error("Duplicate job ID");
   for (const job of definitions) {
@@ -115,13 +123,23 @@ export function dependencyLevels(definitions: Job[]) {
     if (job.needs.some((id) => !remaining.has(id)))
       throw new Error(`Unknown dependency of ${job.id}`);
   }
-  const levels: Job[][] = [];
+  const levels: T[][] = [];
   while (remaining.size) {
     const ready = definitions.filter(
       (job) =>
         remaining.has(job.id) && job.needs.every((id) => !remaining.has(id)),
     );
-    if (!ready.length) throw new Error("Circular job dependencies");
+    if (!ready.length) {
+      const path: string[] = [];
+      let id = [...remaining][0];
+      while (!path.includes(id)) {
+        path.push(id);
+        id = definitions
+          .find((job) => job.id === id)!
+          .needs.find((n) => remaining.has(n))!;
+      }
+      throw new DependencyCycle([...path.slice(path.indexOf(id)), id]);
+    }
     levels.push(ready);
     for (const job of ready) remaining.delete(job.id);
   }

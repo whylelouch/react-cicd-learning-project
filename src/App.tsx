@@ -34,6 +34,7 @@ import { belowThreshold } from "./simulator/coverage";
 import { newHistory, integrate, addCommit } from "./simulator/gitHistory";
 import { PullRequest } from "./simulator/PullRequest";
 import { capture, readHistory, type SavedRun } from "./simulator/history";
+import { YamlEditor, initialDrafts } from "./simulator/YamlEditor";
 import { RunHistory } from "./simulator/RunHistory";
 import { RunReports } from "./simulator/RunReports";
 import { jobs, matrix } from "./simulator/workflow";
@@ -191,6 +192,7 @@ export default function App() {
   const { status, seconds, logs } = simulation;
   const scan = useCodeQL();
   const lowCoverage = belowThreshold(simulation.coverage).length > 0;
+  const [drafts, setDrafts] = useState(initialDrafts);
   const [yaml, showYaml] = useState(false),
     [modal, open] = useState(""),
     [hint, toggleHint] = useState(false),
@@ -627,7 +629,13 @@ export default function App() {
       {modal && (
         <div className="overlay" onClick={() => open("")}>
           <div
-            className={modal === "history" ? "panel history-dialog" : "panel"}
+            className={
+              modal === "editor"
+                ? "panel editor-dialog"
+                : modal === "history"
+                  ? "panel history-dialog"
+                  : "panel"
+            }
             role="dialog"
             aria-modal
             aria-labelledby="dialog-title"
@@ -640,6 +648,14 @@ export default function App() {
               </button>
             </div>
             <div className="body">
+              {modal === "editor" && (
+                <YamlEditor
+                  language={language}
+                  branch={branch}
+                  drafts={drafts}
+                  setDrafts={setDrafts}
+                />
+              )}
               {stage && (
                 <>
                   <code>{stage.command}</code>

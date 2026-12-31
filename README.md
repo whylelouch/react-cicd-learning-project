@@ -69,6 +69,19 @@ Follow the arrows from a prerequisite to the job that needs it. Hover over a sta
 
 The simulator uses a local [workflow model](src/simulator/workflow.ts). It groups repeated checkout and install steps for teaching and uses simulated durations in seconds. The [engine](src/simulator/engine.ts) and [graph](src/simulator/PipelineGraph.tsx) share the same `needs` relationships. The YAML tab displays the real workflow for comparison. When changing job dependencies, update the model alongside the YAML.
 
+### Edit and simulate YAML
+
+Open **YAML editor** beside **Timeline**. The exercise and the project copy have separate drafts. Closing the editor stops the local run and keeps your edits until you reload. Download a draft as `pipeline.yml` to keep it. The original workflow, practice progress and run history stay unchanged.
+
+1. Run the exercise. Build starts before Test finishes. Change `needs: lint` to `needs: [lint, test]` on Build and watch the new edge appear. Run again to finish the exercise.
+2. Select Test, simulate a failure and run again. Build and Deploy should be blocked. Remove the failure to retry.
+3. Set Build to `needs: deploy` to create a cycle. Select the diagnostic to jump to the line. Reset the exercise or repair the dependency.
+4. Open **Project copy** to inspect the repository workflow on the currently selected branch. The read-only **pipeline.yml** tab still shows the original file.
+
+The editor models up to 24 jobs in 32,000 characters. Each job needs a string `runs-on` and a list of steps with either `run` or `uses`. Dependencies accept a single ID or a list of IDs. Each step takes one simulated second. The simulator recognizes the project's main-only deployment condition and the simple `github.ref == 'refs/heads/main'` check. Other job conditions and YAML aliases are rejected.
+
+Validation covers the learning model. The editor never executes commands, actions or expressions. Matrix jobs appear once. Triggers, step conditions, runner setup and service permissions have no effect on this simulation. Review downloaded files before using them in GitHub Actions.
+
 ### Read the timeline
 
 Switch between **Dependencies** and **Timeline** during a run. The vertical line tracks the simulated clock. Dark bars show scheduled work and the filled portion shows elapsed time. Select a row to inspect timing or the reason a job never ran. **Job details** opens the same controls as the dependency graph.

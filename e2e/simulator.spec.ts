@@ -265,3 +265,35 @@ test("Timeline on mobile supports keyboard inspection and stopped jobs", async (
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
 });
+
+test("YAML editor on mobile validates, rebuilds the graph and exports the draft", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await button(page, "Русский").click();
+  await button(page, "Редактор YAML").press("Enter");
+  const editor = page.getByRole("textbox", { name: "Исходный код YAML" });
+  const original = await editor.inputValue();
+  const draft = original.replace("needs: lint", "needs: [lint, test]");
+  await editor.fill(original.replace("needs: lint", "needs: unknown"));
+  await expect(page.getByText(/Неизвестная зависимость/)).toBeVisible();
+  await editor.fill(draft);
+  await expect(page.locator(".yc-graph path")).toHaveCount(3);
+  await audit(page);
+  const dialog = page.getByRole("dialog");
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  const download = page.waitForEvent("download");
+  await button(page, "Скачать YAML").click();
+  const artifact = await download;
+  expect(artifact.suggestedFilename()).toBe("pipeline.yml");
+  const stream = await artifact.createReadStream();
+  let content = "";
+  for await (const part of stream) content += part;
+  expect(content).toBe(draft);
+  await button(page, "Запустить YAML").click();
+  await expect(
+    page.getByText("Задание выполнено", { exact: true }),
+  ).toBeVisible({ timeout: 8000 });
+});
