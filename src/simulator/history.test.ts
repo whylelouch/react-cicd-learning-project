@@ -35,3 +35,32 @@ test("invalid saved data cannot prevent startup", () => {
   expect(readHistory('[null,{"branch":"main"}]')).toEqual([]);
   expect(() => capture(engine.idle, "")).toThrow();
 });
+
+test("corrupt report fields fall back to logs without losing other runs", () => {
+  const good = finish(engine.start("main"));
+  const snapshot = good.snapshot!;
+  const broken = [
+    {
+      ...snapshot,
+      chart: {
+        ...snapshot.chart,
+        rows: [{ ...snapshot.chart.rows[0], name: {} }],
+      },
+    },
+    { ...snapshot, chart: { ...snapshot.chart, scale: 1e10 } },
+    { ...snapshot, coverage: { lines: {} } },
+    { ...snapshot, scores: { SEO: "invalid" } },
+  ];
+  const runs = readHistory(
+    JSON.stringify([
+      ...broken.map((snapshot) => ({ ...good, id: 1, snapshot })),
+      good,
+    ]),
+  );
+  expect(runs.map((r) => r.snapshot)).toEqual([
+    ...broken.map(() => undefined),
+    snapshot,
+  ]);
+  expect(new Set(runs.map((r) => r.id)).size).toBe(runs.length);
+  expect(runs[0].logs).toEqual(good.logs);
+});

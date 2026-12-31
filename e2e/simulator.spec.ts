@@ -297,3 +297,41 @@ test("YAML editor on mobile validates, rebuilds the graph and exports the draft"
     page.getByText("Задание выполнено", { exact: true }),
   ).toBeVisible({ timeout: 8000 });
 });
+
+test("two tabs keep both runs when stopped together", async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage();
+  await other.goto("/");
+  await other.getByRole("combobox").selectOption("feature/demo");
+  const tabs = [page, other];
+  await Promise.all(tabs.map((tab) => button(tab, "Run pipeline").click()));
+  await Promise.all(tabs.map((tab) => button(tab, "Stop").click()));
+  for (const tab of tabs) {
+    await button(tab, "History").click();
+    await expect(button(tab, /· main · Stopped/)).toBeVisible();
+    await expect(button(tab, /· feature\/demo · Stopped/)).toBeVisible();
+  }
+  await page.reload();
+  await button(page, "History").click();
+  await expect(page.getByRole("dialog").getByRole("checkbox")).toHaveCount(2);
+});
+
+test("storage access denied at startup keeps the simulator usable", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Unavailable", "SecurityError");
+      },
+    });
+  });
+  await page.reload();
+  await expect(page.getByText(/Browser storage is unavailable/)).toBeVisible();
+  await button(page, "Run pipeline").click();
+  await button(page, "Stop").click();
+  await button(page, "History").click();
+  await expect(button(page, /· main · Stopped/)).toBeVisible();
+});
