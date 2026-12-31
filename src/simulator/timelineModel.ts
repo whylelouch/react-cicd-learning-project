@@ -23,7 +23,8 @@ export function timeline(run: Simulation) {
           : undefined;
       const forecast = planned && !skip;
       return {
-        job,
+        job: { id: job.id, name: job.name, needs: job.needs },
+        blockedBy: state.blockedBy,
         name: env ? env.name.replace(" ", " / Node ") : job.name,
         status,
         start,

@@ -558,3 +558,73 @@ test("Timeline shows skipped deployments and resets to a main preview", () => {
   click("Reset run");
   expect(screen.getByText(/Planned · 10 s/)).toBeVisible();
 });
+
+test("history filters runs, compares measurements and restores an immutable timeline", () => {
+  const view = render(<App />);
+  run(12);
+  select("feature/demo");
+  click(/^Coverage/);
+  fireEvent.change(screen.getByRole("slider", { name: "Lines" }), {
+    target: { value: "82" },
+  });
+  run(10);
+  click("Run pipeline");
+  click("Stop");
+  view.unmount();
+  render(<App />);
+  click("History");
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("88%")).toBeVisible();
+  expect(dialog.getByText("11 s")).toBeVisible();
+  const filter = dialog.getByRole("combobox", { name: "Branch" });
+  const outcome = dialog.getByRole("combobox", { name: "Status" });
+  fireEvent.change(filter, { target: { value: "main" } });
+  expect(
+    dialog.queryByText(/feature\/demo/, { selector: "strong" }),
+  ).toBeNull();
+  fireEvent.change(outcome, { target: { value: "failed" } });
+  expect(dialog.getByText(/No runs match/)).toBeVisible();
+  fireEvent.change(outcome, { target: { value: "success" } });
+  const choose = (id: number) =>
+    fireEvent.click(
+      dialog.getByRole("checkbox", { name: "Select for comparison #" + id }),
+    );
+  choose(1);
+  fireEvent.change(filter, { target: { value: "feature/demo" } });
+  choose(2);
+  click("Compare 2/2");
+  expect(dialog.getByText("-12 pp")).toBeVisible();
+  expect(dialog.getByText("-2 s")).toBeVisible();
+  expect(dialog.getByText("Skipped")).toBeVisible();
+  click("Back to history");
+  click("Clear selection");
+  click(/feature\/demo · Passed/);
+  expect(dialog.getByRole("region", { name: "Timeline" })).toBeVisible();
+  expect(dialog.queryByRole("button", { name: "Job details" })).toBeNull();
+  fireEvent.click(dialog.getByRole("button", { name: /^Deploy · Skipped/ }));
+  expect(dialog.getByText(/Deploy only runs on main/)).toBeVisible();
+  click("Close");
+  expect(branch()).toHaveValue("main");
+  expect(pipelineStatus()).toHaveTextContent("Idle");
+});
+
+test("history retains logs from legacy runs without inventing reports", () => {
+  localStorage.setItem(
+    "runs",
+    JSON.stringify([
+      {
+        branch: "main",
+        time: "12:00",
+        duration: 3,
+        status: "Остановлен",
+        logs: ["stopLog"],
+      },
+    ]),
+  );
+  render(<App />);
+  click("History");
+  click(/main · Stopped · 3/);
+  expect(screen.getByText(/older run/)).toBeVisible();
+  expect(screen.getByText(/Stopped by user/)).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Timeline" })).toBeNull();
+});

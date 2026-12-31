@@ -54,6 +54,12 @@ Open a simulated pull request to see the commit graph. Select a commit to inspec
 - **Simulate conflict** edits the same line on both branches. Pick the version you want to keep. The simulator records the resolution on `feature/demo` and runs the checks again. Resolve any review comments before merging.
 - **Merge pull request** applies the selected strategy. The final graph stays visible while `main` runs. A new PR starts a fresh exercise.
 
+### Explore run history
+
+**History** keeps the last 20 finished or stopped runs in this browser. Filter by branch and outcome to update the duration chart and statistics. The pass rate and average duration exclude stopped runs. Average line coverage includes only runs with a measurement.
+
+Select a bar or a run to inspect its log, recorded Timeline, measured coverage and Lighthouse scores. Older records retain their logs and basic results. Select two checkboxes, even across filters, then choose **Compare** to view changes from the earlier run to the later one. Coverage differences use percentage points. A dash means no result was recorded.
+
 ### Read the dependency graph
 
 Follow the arrows from a prerequisite to the job that needs it. Hover over a stage or focus it with Tab to highlight its direct connections. Open the stage to inspect the live status of its prerequisites and dependents.

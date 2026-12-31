@@ -15,7 +15,7 @@ import {
 import { messages, type Language } from "../i18n";
 import { PipelineGraph } from "./PipelineGraph";
 import { timeline } from "./timelineModel";
-import { jobs } from "./workflow";
+
 import type { Simulation, Failure } from "./engine";
 import "./timeline.css";
 
@@ -97,24 +97,44 @@ export function PipelineView(props: Props) {
           {c.timeline}
         </button>
       </div>
-      {showTime ? <Timeline {...props} /> : <PipelineGraph {...props} />}
+      {showTime ? (
+        <Timeline
+          language={props.language}
+          chart={timeline(props.run)}
+          seconds={props.run.seconds}
+          status={props.run.status}
+          open={props.open}
+        />
+      ) : (
+        <PipelineGraph {...props} />
+      )}
     </>
   );
 }
 
-function Timeline({ run, language, open }: Props) {
+export function Timeline({
+  chart,
+  seconds,
+  status,
+  language,
+  open,
+}: {
+  chart: ReturnType<typeof timeline>;
+  seconds: number;
+  status: Simulation["status"];
+  language: Language;
+  open?: Props["open"];
+}) {
   const [selected, setSelected] = useState(0);
   const [highlight, setHighlight] = useState(false);
   const c = copy[language],
     t = messages[language];
-  const { rows, scale, serial, parallel, planned } = timeline(run);
+  const { rows, scale, serial, parallel, planned } = chart;
   const row = rows[selected];
-  const blocker = jobs.find(
-    (job) => job.id === run.states[row.job.id].blockedBy,
-  );
+  const blocker = rows.find((entry) => entry.job.id === row.blockedBy)?.job;
   const time = (n?: number) => (n === undefined ? "—" : n + " " + c.sec);
   const percent = (n: number) => (n / scale) * 100 + "%";
-  const partial = run.status === "failed" || run.status === "stopped";
+  const partial = status === "failed" || status === "stopped";
   return (
     <section className="timeline" aria-label={c.timeline}>
       <div className="tl-head">
@@ -146,12 +166,12 @@ function Timeline({ run, language, open }: Props) {
         style={
           {
             "--step": percent(1),
-            "--now": percent(run.seconds),
+            "--now": percent(seconds),
           } as CSSProperties
         }
       >
         <div className="tl-axis">
-          <strong>{time(run.seconds)}</strong>
+          <strong>{time(seconds)}</strong>
           <div>
             {Array.from({ length: scale + 1 }, (_, i) =>
               i % 2 === 0 || i === scale ? (
@@ -250,10 +270,12 @@ function Timeline({ run, language, open }: Props) {
             {c.planned} · {time(row.from)} – {time(row.from + row.length)}
           </span>
         )}
-        <button onClick={() => open(row.job.name)}>
-          {c.inspect}
-          <ChevronRight size={14} />
-        </button>
+        {open && (
+          <button onClick={() => open(row.job.name)}>
+            {c.inspect}
+            <ChevronRight size={14} />
+          </button>
+        )}
       </div>
     </section>
   );
