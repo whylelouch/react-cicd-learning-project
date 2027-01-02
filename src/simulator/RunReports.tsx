@@ -248,7 +248,7 @@ export function RunReports(props: Props) {
               onClick={() => setPanel(panel === key ? null : key)}
             >
               <Icon size={17} />
-              {key === "Lighthouse" || key === "CodeQL" ? key : t[key]}
+              {key === "Lighthouse" || key === "CodeQL" ? key : t[key]}{" "}
               {badges[key]}
               <ChevronDown size={14} />
             </button>

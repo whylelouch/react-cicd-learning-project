@@ -324,7 +324,7 @@ export function YamlEditor({ language, branch, drafts, setDrafts }: Props) {
                         data-fail={job.id === fail}
                         onClick={() => select(job.id)}
                       >
-                        <b>{job.id}</b>
+                        <b>{job.id}</b>{" "}
                         <span>
                           {t[status]} · {job.duration} {t.seconds}
                         </span>
