@@ -14,6 +14,7 @@ import App from "./App";
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
+  sessionStorage.clear();
 });
 afterEach(() => {
   cleanup();
@@ -161,6 +162,30 @@ test("all five tasks require the correct sequence and can restart", () => {
   click("Start over");
   expect(screen.getByText("0 / 5")).toBeVisible();
   expect(screen.getByText("Idle")).toBeVisible();
+});
+test("the fourth task remains actionable after reloading the failed scenario", () => {
+  localStorage.setItem("progress", "2");
+  const view = render(<App />);
+  select("feature/demo");
+  click(/^Unit Tests /);
+  click("Fail a test");
+  run(6);
+  expect(screen.getByText("3 / 5")).toBeVisible();
+  view.unmount();
+
+  const restored = render(<App />);
+  expect(branch()).toHaveValue("feature/demo");
+  expect(button("Fix test and rerun")).toBeVisible();
+  click(/^Unit Tests /);
+  click("Fix test");
+  restored.unmount();
+
+  render(<App />);
+  expect(branch()).toHaveValue("feature/demo");
+  expect(button("Fail a unit test and rerun")).toBeVisible();
+  select("main");
+  run(12);
+  expect(screen.getByText("4 / 5")).toBeVisible();
 });
 test("an E2E failure cannot substitute for a failed unit test", () => {
   localStorage.setItem("progress", "2");
@@ -526,6 +551,23 @@ test("preview links, conflicts, fresh checks and squash history", () => {
   expect(button(/C6 · main · Squash feature/)).toBeVisible();
   expect(screen.queryByText(/Preview ·/)).toBeNull();
 });
+test("each new conflict invalidates the displayed PR checks", () => {
+  render(<App />);
+  select("feature/demo");
+  run(10);
+  expect(screen.getByText("Required checks · 8/8")).toBeVisible();
+  click("Simulate conflict");
+  expect(screen.getByText("Required checks · 0/8")).toBeVisible();
+  const checks = within(screen.getByRole("list", { name: "Required checks" }));
+  expect(checks.getAllByText("Idle")).toHaveLength(8);
+  click(/^Keep main/);
+  tick(10);
+  expect(screen.getByText("Required checks · 8/8")).toBeVisible();
+  click("Simulate conflict");
+  expect(screen.getByText("Required checks · 0/8")).toBeVisible();
+  expect(checks.getAllByText("Idle")).toHaveLength(8);
+  expect(button("Merge pull request")).toBeDisabled();
+});
 
 test("Timeline shares live progress with the graph and explains a blocked stage", () => {
   render(<App />);
@@ -534,7 +576,7 @@ test("Timeline shares live progress with the graph and explains a blocked stage"
   run(5);
   click("Timeline");
   click("Critical path");
-  click(/^Unit Tests · Windows \/ Node 24 · Running/);
+  click(/^Unit Tests · windows-latest, Node 24 · Running/);
   expect(screen.getByText("Start")).toHaveTextContent("Start 4 s");
   tick(1);
   expect(screen.getByText("End")).toHaveTextContent("End 6 s");
@@ -604,7 +646,7 @@ test("history filters runs, compares measurements and restores an immutable time
   fireEvent.click(dialog.getByRole("button", { name: /^Deploy · Skipped/ }));
   expect(dialog.getByText(/Deploy only runs on main/)).toBeVisible();
   click("Close");
-  expect(branch()).toHaveValue("main");
+  expect(branch()).toHaveValue("feature/demo");
   expect(pipelineStatus()).toHaveTextContent("Idle");
 });
 

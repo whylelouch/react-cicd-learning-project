@@ -29,6 +29,29 @@ test("main deploys; history, practice and language survive reload", async ({
   await button(page, "English").click();
   await expect(button(page, "Run pipeline")).toBeVisible();
 });
+test("the fourth exercise can be completed after reloading the failed run", async ({
+  page,
+}) => {
+  await page.evaluate(() => localStorage.setItem("progress", "2"));
+  await page.reload();
+  await page
+    .getByRole("combobox", { name: "Branch" })
+    .selectOption("feature/demo");
+  await button(page, /^Unit Tests /).click();
+  await button(page, "Fail a test").click();
+  await button(page, "Run pipeline").click();
+  await expect(page.getByText("3 / 5")).toBeVisible({ timeout: 12000 });
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Branch" })).toHaveValue(
+    "feature/demo",
+  );
+  await button(page, /^Unit Tests /).click();
+  await button(page, "Fix test").click();
+  await page.reload();
+  await page.getByRole("combobox", { name: "Branch" }).selectOption("main");
+  await button(page, "Run pipeline").click();
+  await expect(page.getByText("4 / 5")).toBeVisible({ timeout: 18000 });
+});
 test("stop and retry on feature without deploy", async ({ page }) => {
   await page.getByRole("combobox").selectOption("feature/demo");
   await button(page, "Run pipeline").click();
@@ -252,7 +275,7 @@ test("Timeline on mobile supports keyboard inspection and stopped jobs", async (
   await button(page, "Русский").click();
   await button(page, "Таймлайн").press("Enter");
   await button(page, "Критический путь").press("Enter");
-  const windows = button(page, /^Unit Tests · Windows \/ Node 22/);
+  const windows = button(page, /^Unit Tests · windows-latest, Node 22/);
   await windows.press("Enter");
   await expect(page.getByText("По плану · 4 с – 6 с")).toBeVisible();
   await audit(page);

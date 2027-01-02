@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { messages, type Language } from "../i18n";
 import { environmentStatus, type Simulation, type Failure } from "./engine";
-import { matrix, jobs } from "./workflow";
+import { matrix, matrixEnvironmentName, jobs } from "./workflow";
 import { belowThreshold } from "./coverage";
 import { GitGraph } from "./GitGraph";
 import {
@@ -95,9 +95,8 @@ function requiredChecks(run: Simulation) {
   return jobs.flatMap((job) => {
     if (job.id === "unit")
       return matrix.map((env) => {
-        const [os, node] = env.name.split(" ");
         return {
-          name: `Unit Tests (${os.toLowerCase()}-latest, Node ${node})`,
+          name: `Unit Tests (${matrixEnvironmentName(env)})`,
           status: environmentStatus(run, env),
         };
       });
@@ -181,7 +180,10 @@ function OpenRequest({
   const [thread, setThread] = useState(false);
   const c = copy[language],
     t = messages[language];
-  const checks = requiredChecks(run);
+  const checks = requiredChecks(run).map((check) => ({
+    ...check,
+    status: behind ? ("idle" as const) : check.status,
+  }));
   const passed = checks.filter((check) => check.status === "success").length;
   const running = run.status === "running";
   const ready =

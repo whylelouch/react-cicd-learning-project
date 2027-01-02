@@ -53,6 +53,26 @@ const tasks = [
 ];
 const initial = ["CI/CD Simulator v2.0", "initialized", "ready", "start"];
 const time = (n: number) => `00:${String(n).padStart(2, "0")}`;
+const scenarioKey = "simulator-scenario";
+function readScenario(): { branch: string; failure: Failure | null } {
+  const fallback = { branch: "main", failure: null };
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(scenarioKey) || "null");
+    if (saved?.branch !== "main" && saved?.branch !== "feature/demo")
+      return fallback;
+    const failure = saved.failure;
+    if (
+      failure !== null &&
+      failure?.job !== "e2e" &&
+      (failure?.job !== "unit" ||
+        !matrix.some((env) => env.name === failure.environment))
+    )
+      return fallback;
+    return { branch: saved.branch, failure };
+  } catch {
+    return fallback;
+  }
+}
 function Github() {
   return (
     <svg viewBox="0 0 16 16" width="19" height="19" fill="currentColor">
@@ -186,13 +206,22 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
-  const [branch, branchSet] = useState("main");
+  const [scenario] = useState(readScenario);
+  const [branch, branchSet] = useState(scenario.branch);
   const [git, setGit] = useState(newHistory);
   const conflict = branch !== "main" && git.sync === "conflict";
-  const [failure, setFailure] = useState<Failure | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(scenario.failure);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(scenarioKey, JSON.stringify({ branch, failure }));
+    } catch {
+      // The simulator remains usable when session storage is unavailable.
+    }
+  }, [branch, failure]);
   const [target, setTarget] = useState(matrix[0].name);
   const [simulation, setSimulation] = useState<Simulation>({
     ...engine.idle,
+    branch: scenario.branch,
     logs: initial,
   });
   const { status, seconds, logs } = simulation;
