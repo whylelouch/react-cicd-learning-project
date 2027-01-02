@@ -1,5 +1,5 @@
 import { engine, environmentStatus, type Simulation } from "./engine";
-import { matrix, type JobId } from "./workflow";
+import { matrix, matrixEnvironmentName, type JobId } from "./workflow";
 import { canDeploy } from "../pipeline";
 
 // Each runner is a separate interval. Build waits for the longest matrix job.
@@ -25,7 +25,7 @@ export function timeline(run: Simulation) {
       return {
         job: { id: job.id, name: job.name, needs: job.needs },
         blockedBy: state.blockedBy,
-        name: env ? env.name.replace(" ", " / Node ") : job.name,
+        name: env ? matrixEnvironmentName(env) : job.name,
         status,
         start,
         end,

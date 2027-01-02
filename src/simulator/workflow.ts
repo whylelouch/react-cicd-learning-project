@@ -5,6 +5,11 @@ export const matrix = [
   { name: "Windows 24", duration: 2 },
 ];
 
+export function matrixEnvironmentName(env: (typeof matrix)[number]) {
+  const [os, node] = env.name.split(" ");
+  return `${os.toLowerCase()}-latest, Node ${node}`;
+}
+
 export type JobId =
   | "checkout"
   | "install"
